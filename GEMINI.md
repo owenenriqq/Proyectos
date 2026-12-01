@@ -4,6 +4,7 @@
 - Leer `ESTADO.md` y los archivos objetivo en disco antes de proponer o aplicar cambios. Nunca asumir rutas, nombres de funciones ni dependencias no verificadas.
 - Si falta un archivo o hay ambigüedad, detenerse y preguntar; no improvisar.
 - Editar solo lo solicitado. Prohibido refactorizar o formatear código fuera de alcance.
+- **Verificación externa:** Si se pegan fragmentos de documentación oficial, changelogs o respuestas crudas en inglés (de Modo IA u otra IA) sin instrucciones extra, tomarlos como fuente de verdad autoritativa para la tarea activa y aplicar la corrección directamente.
 
 ## Estándares Técnicos
 - **Idioma:** Respuestas, comentarios y docstrings en español técnico directo.
