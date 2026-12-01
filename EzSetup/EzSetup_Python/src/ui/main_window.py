@@ -751,7 +751,7 @@ class MainWindow(QMainWindow):
                 lambda: self._trigger_catalog_primary_action("kms_activation"),
             ),
             (
-                "Reparación Rápida (Sin reinicio)",
+                "Reparación Rápida de Red",
                 "Ejecutar flushdns, release/renew, reinicio de adaptador y conectividad",
                 self._run_network_quick_repair,
             ),

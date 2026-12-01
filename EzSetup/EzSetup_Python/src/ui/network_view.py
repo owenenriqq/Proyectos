@@ -535,7 +535,7 @@ class NetworkManagerView(QWidget):
         layout.addWidget(sub_seq)
 
         row_quick = _NetworkActionRow(
-            title="Reparación Rápida (Sin reinicio)",
+            title="Reparación Rápida de Red",
             meta_text="Ejecuta flushdns -> release/renew -> reinicia el adaptador conectado -> verifica conectividad",
             visible_actions=[
                 (

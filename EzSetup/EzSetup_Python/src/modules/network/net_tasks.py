@@ -904,12 +904,48 @@ def renew_ip_and_dns(
         ("Registrando DNS", ["ipconfig", "/registerdns"]),
     ]
 
+    def _snapshot_ipv4() -> dict[str, str]:
+        try:
+            adapters = list_network_adapters()
+        except Exception:
+            return {}
+        result: dict[str, str] = {}
+        for ad in adapters:
+            if alias and ad.name.lower() != alias.lower():
+                continue
+            if not alias and ad.status.lower() != "up":
+                continue
+            if ad.ipv4_address:
+                result[ad.name] = ad.ipv4_address
+        return result
+
+    prev_ips = _snapshot_ipv4()
+    current_ips: dict[str, str] = {}
+    same_lease_adapters: list[str] = []
+
     for title, cmd in steps:
         log(f"[INFO] {title} ({' '.join(cmd)})...")
         code, stdout, stderr = _run_cmd(cmd, timeout=45.0)
         if code != 0:
             detail = (stderr or stdout or "").strip()
             log(f"[ADVERTENCIA] {' '.join(cmd)} finalizó con código {code}: {detail}")
+        elif cmd == renew_cmd:
+            current_ips = _snapshot_ipv4()
+            if current_ips:
+                ip_summary = ", ".join(f"{name}: {ip}" for name, ip in current_ips.items())
+                if alias and alias in current_ips:
+                    ip_summary = current_ips[alias]
+                log(f"[OK] {' '.join(cmd)} completado (IPv4 actual: {ip_summary}).")
+                same_lease_adapters = [
+                    name for name, ip in current_ips.items() if prev_ips.get(name) == ip
+                ]
+                if same_lease_adapters:
+                    log(
+                        "[INFO] El servidor DHCP reasignó la misma IPv4 del lease anterior "
+                        f"({', '.join(same_lease_adapters)})."
+                    )
+            else:
+                log(f"[OK] {' '.join(cmd)} completado (sin IPv4 activa detectada).")
         else:
             log(f"[OK] {' '.join(cmd)} completado.")
 
@@ -932,8 +968,13 @@ def renew_ip_and_dns(
         log("[ADVERTENCIA] Resolución DNS (www.google.com): Sin respuesta")
 
     scope = f" en '{alias}'" if alias else ""
+    ip_info = ""
+    if current_ips:
+        formatted_ips = ", ".join(f"{name}: {ip}" for name, ip in current_ips.items())
+        lease_note = " (misma IP del lease anterior)" if same_lease_adapters else ""
+        ip_info = f" IPv4: {formatted_ips}{lease_note}."
     return (
-        f"IP/DNS renovados{scope}. Internet ({clean_probe or 'N/A'}): "
+        f"IP/DNS renovados{scope}.{ip_info} Internet ({clean_probe or 'N/A'}): "
         f"{'OK' if internet_ok else 'Sin respuesta'} | DNS: {'OK' if dns_ok else 'Fallo'}"
     )
 
