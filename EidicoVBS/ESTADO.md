@@ -19,5 +19,4 @@
 ## Pendientes y próximos pasos
 
 - Confirmar si `EIDICO.vbs` debe apuntar al ejecutable y carpeta de producción (en lugar de `EidicoPrueba.Exe` y `\\172.31.11.146\Fileserver\EidicoPrueba\`).
-- Verificar que todos los archivos `.vbs` se mantengan guardados en codificación Windows-1252 (ANSI).
 - Validar con el usuario antes de ejecutar cualquier prueba de `EIDICO_test.vbs`.

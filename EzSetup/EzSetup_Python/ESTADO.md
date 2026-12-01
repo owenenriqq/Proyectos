@@ -49,6 +49,7 @@ EzSetup_Python/
 │       └── styles.py                   # Hoja QSS oscura unificada
 ├── .gitignore
 ├── build.ps1
+├── config.eidico.json                  # Perfil corporativo opcional (gitignored)
 ├── config.json
 ├── ESTADO.md
 ├── GEMINI.md
@@ -84,5 +85,5 @@ EzSetup_Python/
 
 ## 4. Próximos Pasos
 
-1. Compilar `dist\EzSetup.exe` manualmente cuando se requiera con `powershell -ExecutionPolicy Bypass -File build.ps1`.
-2. Probar `dist\EzSetup.exe` en un equipo Windows 10/11 limpio desde pendrive verificando la descarga de los `.img` de Office en `Recursos\Office\`.
+1. Compilar `dist\EzSetup\EzSetup.exe` manualmente cuando se requiera con `powershell -ExecutionPolicy Bypass -File build.ps1`.
+2. Probar `dist\EzSetup\EzSetup.exe` en un equipo Windows 10/11 limpio desde pendrive verificando la descarga de los `.img` de Office en `Recursos\Office\`.
