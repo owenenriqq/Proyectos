@@ -442,7 +442,7 @@ class AppConfig:
         if isinstance(raw_props, list) and raw_props:
             property_options = [str(p).strip() for p in raw_props if str(p).strip()]
         else:
-            property_options = ["EIDICO", "Urbis", "Órbita", "Personal", "Barrio"]
+            property_options = ["EIDICO", "Urbis", "Órbita", "Personal", "Otro"]
 
         return {
             "network_dir": network_dir,

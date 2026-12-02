@@ -81,6 +81,29 @@ def cleanup_registered_temp_dirs(log: LogCallback = _noop_log) -> int:
     return cleaned
 
 
+def ensure_unc_host_reachable(
+    path_str: str,
+    label: str = "recurso de red",
+    timeout: float = 0.8,
+) -> None:
+    """Verifica rápidamente por TCP/445 si el servidor UNC responde antes de acceder al recurso."""
+    raw = str(path_str or "").strip()
+    if not raw.startswith("\\\\"):
+        return
+    parts = [p for p in raw.lstrip("\\").split("\\") if p]
+    if not parts:
+        return
+    host = parts[0]
+    try:
+        with socket.create_connection((host, 445), timeout=timeout):
+            return
+    except OSError as exc:
+        raise ConnectionError(
+            f"Servidor '{host}' inaccesible (puerto SMB 445 sin respuesta en {timeout:.1f}s) "
+            f"al acceder a '{label}'. Verificá la conexión de red o VPN."
+        ) from exc
+
+
 def _ensure_unc_exists(
     path_str: str,
     label: str,
@@ -96,6 +119,7 @@ def _ensure_unc_exists(
         path = config.resolve_path(path_str)
     else:
         path = Path(os.path.expandvars(path_str.strip()))
+    ensure_unc_host_reachable(str(path), label)
     if not path.exists():
         raise FileNotFoundError(
             f"No se pudo acceder a '{label}' en la ruta configurada: {path}"
@@ -195,9 +219,10 @@ def _create_desktop_shortcut(
         shortcut = shell.CreateShortcut(str(shortcut_path))
         shortcut.TargetPath = shortcut_cfg["target"]
         shortcut.Description = shortcut_cfg.get("description", "")
-        icon = shortcut_cfg.get("icon", "")
-        if icon:
-            shortcut.IconLocation = icon
+        icon = str(shortcut_cfg.get("icon", "")).strip()
+        if not icon or icon.startswith("\\\\"):
+            icon = os.path.expandvars(r"%SystemRoot%\System32\imageres.dll,137")
+        shortcut.IconLocation = icon
         shortcut.Save()
     finally:
         shortcut = None
@@ -1512,6 +1537,7 @@ def run_generic_explorer(
         target = config.resolve_path(path_str)
     else:
         target = Path(os.path.expandvars(path_str.strip()))
+    ensure_unc_host_reachable(str(target), label)
     if target.exists():
         if select and target.is_file():
             log(f"[INFO] Abriendo Explorador seleccionando {target}...")

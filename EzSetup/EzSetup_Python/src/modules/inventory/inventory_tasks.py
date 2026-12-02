@@ -11,6 +11,7 @@ import subprocess
 from typing import Any, Callable
 
 from src.config import AppConfig, validate_unc_host
+from src.system_tasks import ensure_unc_host_reachable
 
 LogCallback = Callable[[str], None]
 
@@ -158,15 +159,18 @@ def format_inventory_record(admin_data: dict[str, str], hw: dict[str, str]) -> s
     obs_raw = str(admin_data.get("obs", ""))
     obs_clean = obs_raw.replace("\r\n", " | ").replace("\n", " | ").strip()
 
+    antiguedad = str(admin_data.get("antiguedad", "")).strip() or "Sin especificar"
+    compra = str(admin_data.get("compra", "")).strip() or "Sin especificar"
+
     return (
         f"AD: {admin_data.get('ad', '')} | "
         f"Correo: {admin_data.get('correo', '')} | "
         f"Equipo: {hw.get('hostname', '')} | "
         f"Puesto: {admin_data.get('puesto', '')} | "
-        f"Antigüedad: {admin_data.get('antiguedad', '')} | "
+        f"Antigüedad: {antiguedad} | "
         f"Depto: {admin_data.get('area', '')} | "
         f"Propiedad: {admin_data.get('propiedad', '')} | "
-        f"Compra: {admin_data.get('compra', '')} | "
+        f"Compra: {compra} | "
         f"CPU/GPU: {hw.get('cpu', '')} | "
         f"RAM: {hw.get('ram', '')} | "
         f"Discos: {hw.get('disks', '')} | "
@@ -188,6 +192,7 @@ def save_inventory_record(
     output_filename = str(inv_cfg["output_filename"])
 
     validate_unc_host(network_dir, config.get_allowed_unc_hosts())
+    ensure_unc_host_reachable(network_dir, "Inventario en red")
 
     hw_data = hw if hw is not None else collect_hardware_info(log=log)
     dir_path = Path(network_dir)

@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -29,6 +30,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -54,6 +56,7 @@ from src.modules.utilities.diagnostics import (
     get_battery_report_path,
     run_full_diagnostics,
 )
+from src.system_tasks import create_network_shortcuts
 from src.workers import TaskWorker
 
 
@@ -98,13 +101,15 @@ class _CredentialEntryBlock(QFrame):
         super().__init__(parent)
         self.server_key = server_key
         self.server_info = server_info
+        host = str(server_info.get("host", "")).strip()
+        self.is_aws_managed = host == "172.31.11.146" or "aws" in server_key.lower()
         self.setObjectName("ActionRow")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(6)
 
-        title = QLabel(f"{server_info.get('label', server_key)} ({server_info.get('host', '')})", self)
+        title = QLabel(f"{server_info.get('label', server_key)} ({host})", self)
         title.setObjectName("RowTitle")
         layout.addWidget(title)
 
@@ -142,6 +147,23 @@ class _CredentialEntryBlock(QFrame):
         form.addRow("Contraseña:", pwd_row)
         layout.addLayout(form)
 
+        self.aws_note_label = QLabel(
+            "Usa usuario único 'foxeidico' desde Archivo cifrado (credentials.enc)",
+            self,
+        )
+        self.aws_note_label.setObjectName("RowMeta")
+        self.aws_note_label.setWordWrap(True)
+        self.aws_note_label.setVisible(self.is_aws_managed)
+        layout.addWidget(self.aws_note_label)
+
+        if self.is_aws_managed:
+            self.domain_prefix_label.setVisible(False)
+            self.username_edit.setText("foxeidico")
+            self.username_edit.setEnabled(False)
+            self.password_edit.setPlaceholderText("Cargada desde credentials.enc")
+            self.password_edit.setEnabled(False)
+            self.toggle_btn.setEnabled(False)
+
     def _on_toggle_password(self, checked: bool) -> None:
         if checked:
             self.password_edit.setEchoMode(QLineEdit.EchoMode.Normal)
@@ -173,6 +195,7 @@ class CredentialDialog(QDialog):
         self._server_checks: dict[str, QCheckBox] = {}
         self._enc_path: Path | None = config.resolve_credentials_enc_path()
         self._resolved_entries: list[dict[str, Any]] = []
+        self._shortcut_worker: TaskWorker | None = None
 
         self.setWindowTitle("Configurar Credenciales de Red")
         self.setMinimumWidth(490)
@@ -216,9 +239,24 @@ class CredentialDialog(QDialog):
         self.mode_stack.addWidget(self._build_manual_page())
         root.addWidget(self.mode_stack)
 
-        self.shortcut_checkbox = QCheckBox("Crear accesos directos en el Escritorio")
+        shortcuts_card = QFrame(self)
+        shortcuts_card.setObjectName("CredentialCard")
+        shortcuts_layout = QHBoxLayout(shortcuts_card)
+        shortcuts_layout.setContentsMargins(12, 8, 12, 8)
+        shortcuts_layout.setSpacing(10)
+
+        self.shortcut_checkbox = QCheckBox("Crear accesos directos en el Escritorio al registrar")
         self.shortcut_checkbox.setChecked(True)
-        root.addWidget(self.shortcut_checkbox)
+        shortcuts_layout.addWidget(self.shortcut_checkbox, stretch=1)
+
+        self.create_shortcuts_btn = QPushButton("Crear Accesos Directos de Red", shortcuts_card)
+        self.create_shortcuts_btn.setObjectName("QueryButton")
+        self.create_shortcuts_btn.setToolTip(
+            "Crear los accesos directos UNC en el Escritorio sin ingresar credenciales"
+        )
+        self.create_shortcuts_btn.clicked.connect(self._on_create_shortcuts_only)
+        shortcuts_layout.addWidget(self.create_shortcuts_btn)
+        root.addWidget(shortcuts_card)
 
         buttons_row = QHBoxLayout()
         buttons_row.addStretch()
@@ -236,6 +274,37 @@ class CredentialDialog(QDialog):
         else:
             self.manual_radio.setChecked(True)
         self._on_mode_changed()
+
+    def _on_create_shortcuts_only(self) -> None:
+        """Crea los accesos directos de red en el Escritorio sin requerir credenciales."""
+        if self._shortcut_worker is not None and self._shortcut_worker.isRunning():
+            return
+
+        self.create_shortcuts_btn.setEnabled(False)
+        self.create_shortcuts_btn.setText("Creando...")
+
+        def _task(log: Callable[[str], None]) -> str:
+            return create_network_shortcuts(self.config, log=log)
+
+        worker = TaskWorker(_task)
+        self._shortcut_worker = worker
+        worker.log_message.connect(self._emit_log)
+        worker.finished_success.connect(self._on_shortcuts_created)
+        worker.failed.connect(self._on_shortcuts_failed)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _on_shortcuts_created(self, msg: str) -> None:
+        self._shortcut_worker = None
+        self.create_shortcuts_btn.setEnabled(True)
+        self.create_shortcuts_btn.setText("Crear Accesos Directos de Red")
+        QMessageBox.information(self, "Accesos Directos de Red", msg)
+
+    def _on_shortcuts_failed(self, err: str) -> None:
+        self._shortcut_worker = None
+        self.create_shortcuts_btn.setEnabled(True)
+        self.create_shortcuts_btn.setText("Crear Accesos Directos de Red")
+        QMessageBox.warning(self, "Accesos Directos de Red", err)
 
     def _build_master_page(self) -> QWidget:
         page = QWidget()
@@ -438,8 +507,61 @@ class CredentialDialog(QDialog):
             return
 
         manual_entries: list[dict[str, Any]] = []
+        aws_keys = [k for k in selected_keys if self._blocks[k].is_aws_managed]
+        decrypted_aws: dict[str, Any] | None = None
+        if aws_keys:
+            raw_path = self.enc_path_edit.text().strip()
+            if not raw_path or not os.path.isfile(raw_path):
+                QMessageBox.warning(
+                    self,
+                    "Archivo cifrado requerido",
+                    "Fileserver AWS requiere credentials.enc para cargar el usuario 'foxeidico'.\n"
+                    "Seleccioná el archivo en la pestaña 'Archivo cifrado (credentials.enc)'.",
+                )
+                return
+
+            master_pwd = self.master_pwd_edit.text()
+            if not master_pwd:
+                entered, ok = QInputDialog.getText(
+                    self,
+                    "Contraseña Maestra requerida",
+                    "Ingresá la Contraseña Maestra de IT para cargar Fileserver AWS desde credentials.enc:",
+                    QLineEdit.EchoMode.Password,
+                )
+                if not ok or not entered:
+                    return
+                master_pwd = entered
+
+            try:
+                decrypted_aws = load_encrypted_credentials(Path(raw_path), master_pwd)
+            except (CredentialIntegrityError, CredentialIOError, CredentialCryptoError) as exc:
+                self._emit_log(f"[ERROR] No se pudo descifrar credentials.enc para AWS: {exc}")
+                QMessageBox.warning(self, "Error al descifrar credentials.enc", str(exc))
+                return
+
         for key in selected_keys:
-            user, pwd = self._blocks[key].get_values()
+            block = self._blocks[key]
+            if block.is_aws_managed:
+                item = (decrypted_aws or {}).get(key)
+                if not item:
+                    label = self._servers[key].get("label", key)
+                    QMessageBox.warning(
+                        self,
+                        "Sin credenciales en almacén",
+                        f"El archivo credentials.enc no contiene credenciales para {label}.",
+                    )
+                    return
+                manual_entries.append(
+                    {
+                        "server_key": key,
+                        "username": item["username"],
+                        "password": item["password"],
+                        "create_shortcut": create_lnk,
+                    }
+                )
+                continue
+
+            user, pwd = block.get_values()
             if not user or not pwd:
                 label = self._servers[key].get("label", key)
                 QMessageBox.warning(
@@ -572,9 +694,14 @@ class PrinterInstallDialog(QDialog):
             driver_info = self._drivers.get(driver_key, {})
             driver_name = str(driver_info.get("driver_name", "")).strip()
             inf_path = str(driver_info.get("inf_path", "")).strip()
-            driver_label = str(driver_info.get("label", driver_name or driver_key))
+            driver_label = str(driver_info.get("label", driver_name or driver_key)).strip()
 
-            chk = QCheckBox(f"{name} ({ip_str}) — {driver_label}")
+            base_text = f"{name} ({ip_str})" if ip_str else name
+            if driver_label and driver_label.lower() not in name.lower():
+                chk_text = f"{base_text} — {driver_label}"
+            else:
+                chk_text = base_text
+            chk = QCheckBox(chk_text)
             scroll_layout.addWidget(chk)
             self._catalog_checks.append(
                 (
@@ -1311,25 +1438,60 @@ class InventoryDialog(QDialog):
 
         self.puesto_edit = QLineEdit()
 
+        self.antiguedad_chk = QCheckBox("Incluir")
+        self.antiguedad_chk.setChecked(False)
+        self.antiguedad_chk.setMinimumSize(78, 28)
         self.antiguedad_edit = QDateEdit()
         self.antiguedad_edit.setCalendarPopup(True)
         self.antiguedad_edit.setDisplayFormat("dd/MM/yyyy")
         self.antiguedad_edit.setDate(QDate.currentDate())
+        self.antiguedad_edit.setMinimumHeight(32)
+        self.antiguedad_edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.antiguedad_edit.setEnabled(False)
+        self.antiguedad_chk.toggled.connect(self.antiguedad_edit.setEnabled)
+
+        antiguedad_row = QWidget()
+        antiguedad_row_layout = QHBoxLayout(antiguedad_row)
+        antiguedad_row_layout.setContentsMargins(0, 0, 0, 0)
+        antiguedad_row_layout.setSpacing(10)
+        antiguedad_row_layout.addWidget(self.antiguedad_chk)
+        antiguedad_row_layout.addWidget(self.antiguedad_edit, stretch=1)
 
         self.area_edit = QLineEdit()
 
+        prop_options = [
+            "Otro" if opt.strip().lower() == "barrio" else opt
+            for opt in inv_cfg["property_options"]
+        ]
         self.propiedad_combo = QComboBox()
-        self.propiedad_combo.addItems(inv_cfg["property_options"])
+        self.propiedad_combo.addItems(prop_options)
         self.propiedad_combo.currentTextChanged.connect(self._on_property_changed)
 
-        self.barrio_edit = QLineEdit()
-        self.barrio_edit.setPlaceholderText("Nombre del Barrio...")
-        self.barrio_edit.setVisible(False)
+        self.otro_label = QLabel("Especificar:")
+        self.otro_label.setVisible(False)
+        self.otro_edit = QLineEdit()
+        self.otro_edit.setPlaceholderText("Especificar barrio, ubicación o propietario...")
+        self.otro_edit.setVisible(False)
+        self.barrio_edit = self.otro_edit
 
+        self.compra_chk = QCheckBox("Incluir")
+        self.compra_chk.setChecked(False)
+        self.compra_chk.setMinimumSize(78, 28)
         self.compra_edit = QDateEdit()
         self.compra_edit.setCalendarPopup(True)
         self.compra_edit.setDisplayFormat("dd/MM/yyyy")
         self.compra_edit.setDate(QDate.currentDate())
+        self.compra_edit.setMinimumHeight(32)
+        self.compra_edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.compra_edit.setEnabled(False)
+        self.compra_chk.toggled.connect(self.compra_edit.setEnabled)
+
+        compra_row = QWidget()
+        compra_row_layout = QHBoxLayout(compra_row)
+        compra_row_layout.setContentsMargins(0, 0, 0, 0)
+        compra_row_layout.setSpacing(10)
+        compra_row_layout.addWidget(self.compra_chk)
+        compra_row_layout.addWidget(self.compra_edit, stretch=1)
 
         self.obs_edit = QPlainTextEdit()
         self.obs_edit.setFixedHeight(56)
@@ -1338,11 +1500,11 @@ class InventoryDialog(QDialog):
         form_layout.addRow("Usuario AD:", self.ad_edit)
         form_layout.addRow("Correo electrónico:", self.correo_edit)
         form_layout.addRow("Puesto:", self.puesto_edit)
-        form_layout.addRow("Antigüedad:", self.antiguedad_edit)
+        form_layout.addRow("Antigüedad:", antiguedad_row)
         form_layout.addRow("Departamento / Área:", self.area_edit)
         form_layout.addRow("Propiedad de:", self.propiedad_combo)
-        form_layout.addRow("Barrio:", self.barrio_edit)
-        form_layout.addRow("Fecha de compra:", self.compra_edit)
+        form_layout.addRow(self.otro_label, self.otro_edit)
+        form_layout.addRow("Fecha de compra:", compra_row)
         form_layout.addRow("Observaciones:", self.obs_edit)
         root.addWidget(form_card)
 
@@ -1397,10 +1559,11 @@ class InventoryDialog(QDialog):
             self._log_callback(line)
 
     def _on_property_changed(self, value: str) -> None:
-        is_barrio = value == "Barrio"
-        self.barrio_edit.setVisible(is_barrio)
-        if not is_barrio:
-            self.barrio_edit.clear()
+        is_otro = value == "Otro"
+        self.otro_label.setVisible(is_otro)
+        self.otro_edit.setVisible(is_otro)
+        if not is_otro:
+            self.otro_edit.clear()
 
     def _set_busy(self, busy: bool, action_text: str = "") -> None:
         for btn in (self.refresh_hw_btn, self.copy_btn, self.export_btn, self.save_btn):
@@ -1413,27 +1576,37 @@ class InventoryDialog(QDialog):
     def _collect_admin_data(self, require_ad: bool = True) -> dict[str, str] | None:
         ad_user = self.ad_edit.text().strip()
         prop_sel = self.propiedad_combo.currentText().strip()
-        barrio = self.barrio_edit.text().strip()
+        otro_txt = self.otro_edit.text().strip()
 
         errors: list[str] = []
         if require_ad and not ad_user:
             errors.append("Ingresá el Usuario AD.")
-        if prop_sel == "Barrio" and not barrio:
-            errors.append("Especificá el nombre del Barrio.")
+        if prop_sel == "Otro" and not otro_txt:
+            errors.append("Especificá el barrio, ubicación o propietario.")
 
         if errors:
             QMessageBox.warning(self, "Datos incompletos", "\n".join(errors))
             return None
 
-        propiedad_final = f"Barrio ({barrio})" if prop_sel == "Barrio" else prop_sel
+        propiedad_final = f"Otro ({otro_txt})" if prop_sel == "Otro" else prop_sel
+        antiguedad_val = (
+            self.antiguedad_edit.date().toString("dd/MM/yyyy")
+            if self.antiguedad_chk.isChecked()
+            else "Sin especificar"
+        )
+        compra_val = (
+            self.compra_edit.date().toString("dd/MM/yyyy")
+            if self.compra_chk.isChecked()
+            else "Sin especificar"
+        )
         return {
             "ad": ad_user,
             "correo": self.correo_edit.text().strip(),
             "puesto": self.puesto_edit.text().strip(),
-            "antiguedad": self.antiguedad_edit.date().toString("dd/MM/yyyy"),
+            "antiguedad": antiguedad_val,
             "area": self.area_edit.text().strip(),
             "propiedad": propiedad_final,
-            "compra": self.compra_edit.date().toString("dd/MM/yyyy"),
+            "compra": compra_val,
             "obs": self.obs_edit.toPlainText(),
         }
 
@@ -1545,9 +1718,11 @@ class InventoryDialog(QDialog):
         self.correo_edit.clear()
         self.puesto_edit.clear()
         self.area_edit.clear()
-        self.barrio_edit.clear()
+        self.otro_edit.clear()
         self.obs_edit.clear()
         self.propiedad_combo.setCurrentIndex(0)
+        self.antiguedad_chk.setChecked(False)
+        self.compra_chk.setChecked(False)
         self.antiguedad_edit.setDate(QDate.currentDate())
         self.compra_edit.setDate(QDate.currentDate())
 

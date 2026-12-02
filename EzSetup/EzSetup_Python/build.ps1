@@ -1,4 +1,9 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+    [ValidateSet("neutral", "eidico")]
+    [string]$Profile = "neutral"
+)
+
+$ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ProjectRoot
@@ -8,10 +13,21 @@ if (-not (Test-Path $PyInstaller)) {
     throw "No se encontró PyInstaller en .venv\Scripts\pyinstaller.exe"
 }
 
-$Running = Get-Process -Name "EzSetup" -ErrorAction SilentlyContinue
+if ($Profile -eq "eidico") {
+    $AppName = "EzSetup_Eidico"
+    $SourceConfig = Join-Path $ProjectRoot "config.eidico.json"
+    if (-not (Test-Path $SourceConfig -PathType Leaf)) {
+        throw "No se encontró config.eidico.json en la raíz del proyecto para el perfil eidico."
+    }
+} else {
+    $AppName = "EzSetup"
+    $SourceConfig = Join-Path $ProjectRoot "config.json"
+}
+
+$Running = Get-Process -Name $AppName -ErrorAction SilentlyContinue
 if ($Running) {
-    Write-Host "[INFO] Cerrando instancias activas de EzSetup.exe..." -ForegroundColor Yellow
-    Stop-Process -Name "EzSetup" -Force -ErrorAction SilentlyContinue
+    Write-Host "[INFO] Cerrando instancias activas de $AppName.exe..." -ForegroundColor Yellow
+    Stop-Process -Name $AppName -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 500
 }
 
@@ -24,7 +40,7 @@ $PyInstallerArgs = @(
     "--onedir"
     "--windowed"
     "--uac-admin"
-    "--name", "EzSetup"
+    "--name", $AppName
     "--icon", "assets\EzSetup.ico"
     "--exclude-module", "PyQt6.QtWebEngineCore"
     "--exclude-module", "PyQt6.QtWebEngineWidgets"
@@ -49,9 +65,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller finalizó con código de error $LASTEXITCODE"
 }
 
-$DistAppDir = Join-Path $ProjectRoot "dist\EzSetup"
-Copy-Item -Path (Join-Path $ProjectRoot "config.json") -Destination (Join-Path $DistAppDir "config.json") -Force
+$DistAppDir = Join-Path $ProjectRoot "dist\$AppName"
+Copy-Item -Path $SourceConfig -Destination (Join-Path $DistAppDir "config.json") -Force
 if (Test-Path $CredentialsEnc -PathType Leaf) {
     Copy-Item -Path $CredentialsEnc -Destination (Join-Path $DistAppDir "credentials.enc") -Force
 }
-Write-Host "[OK] Compilación finalizada: dist\EzSetup\EzSetup.exe" -ForegroundColor Green
+Write-Host "[OK] Compilación finalizada: dist\$AppName\$AppName.exe" -ForegroundColor Green

@@ -106,7 +106,7 @@ class _TreeSubmenuContainer(QWidget):
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.setPen(QPen(QColor("#323640"), 1.2))
+        painter.setPen(QPen(QColor("#4A5578"), 1.2))
 
         trunk_x = 16
         branch_end_x = 30
@@ -177,7 +177,13 @@ class ActionRow(QFrame):
         p_text, _p_obj_name, p_tooltip, p_handler = primary_action
 
         self.primary_button = QPushButton(p_text, action_col)
-        self.primary_button.setObjectName("PrimaryButton")
+        p_lower = p_text.strip().lower()
+        if p_lower in ("consultar", "verificar"):
+            self.primary_button.setObjectName("QueryButton")
+        elif p_lower in ("generar", "exportar (.txt)"):
+            self.primary_button.setObjectName("ReportButton")
+        else:
+            self.primary_button.setObjectName("PrimaryButton")
         self.primary_button.setFixedWidth(140)
         self.primary_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         if p_tooltip:
@@ -386,6 +392,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(self.server_badges_layout)
 
         self.refresh_net_btn = QPushButton("Verificar Red", bar)
+        self.refresh_net_btn.setObjectName("QueryButton")
         self.refresh_net_btn.setToolTip("Comprobar conectividad TCP/SMB con los servidores configurados")
         self.refresh_net_btn.clicked.connect(self.check_servers_now)
         layout.addWidget(self.refresh_net_btn)
@@ -396,8 +403,15 @@ class MainWindow(QMainWindow):
 
     def _sync_header_metadata(self) -> None:
         app_cfg = self.config.app
-        self.setWindowTitle(f"{app_cfg['name']} v{app_cfg['version']}")
-        self.header_title_lbl.setText(str(app_cfg["name"]))
+        servers = self.config.get_servers()
+        brand_name = f"{app_cfg['name']} Eidico" if servers else str(app_cfg["name"])
+        self.setWindowTitle(f"{brand_name} v{app_cfg['version']}")
+        self.header_title_lbl.setText(brand_name)
+        self.header_title_lbl.setProperty("profile", "eidico" if servers else "neutral")
+        title_style = self.header_title_lbl.style()
+        if title_style is not None:
+            title_style.unpolish(self.header_title_lbl)
+            title_style.polish(self.header_title_lbl)
 
         while self.server_badges_layout.count():
             item = self.server_badges_layout.takeAt(0)
@@ -406,7 +420,6 @@ class MainWindow(QMainWindow):
                 widget.deleteLater()
         self._server_badges.clear()
 
-        servers = self.config.get_servers()
         for server_id, info in servers.items():
             badge = QLabel(f"● {info['host']}", self._top_bar)
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -724,43 +737,140 @@ class MainWindow(QMainWindow):
         header.setObjectName("SidebarSectionTitle")
         self._sidebar_layout.addWidget(header)
 
-        quick_specs: list[tuple[str, str, Callable[[], None]]] = [
-            (
-                "Reparación Completa Automática",
-                "Ejecutar DISM ScanHealth -> RestoreHealth -> SFC -> Cleanup",
-                lambda: self._trigger_catalog_primary_action("util_full_repair"),
-            ),
-            (
-                "Reparar Explorer y Barra de Tareas",
-                "Reiniciar Shell/StartMenu, limpiar TempState/IrisService y re-registrar AppX",
-                lambda: self._trigger_catalog_primary_action("repair_explorer_taskbar"),
-            ),
-            (
-                "Caché de Iconos y Registro",
-                "Reconstruir caché de iconos y reiniciar explorer.exe",
-                lambda: self._trigger_catalog_primary_action("util_icon_cache"),
-            ),
-            (
-                "Sanitizer O365",
-                "Abrir asistente Suite-M365-Saneamiento",
-                self._open_m365_sanitizer_dialog,
-            ),
-            (
-                "Activación KMS",
-                "Ejecutar script de activación KMS del perfil activo",
-                lambda: self._trigger_catalog_primary_action("kms_activation"),
-            ),
-            (
-                "Reparación Rápida de Red",
-                "Ejecutar flushdns, release/renew, reinicio de adaptador y conectividad",
-                self._run_network_quick_repair,
-            ),
-            (
-                "Renovar IP y DNS (Completo)",
-                "Ejecutar ipconfig /flushdns, /release, /renew y /registerdns",
-                self._run_network_renew_ip_dns,
-            ),
-        ]
+        is_corporate = bool(self.config.get_servers())
+        if is_corporate:
+            quick_specs: list[tuple[str, str, Callable[[], None]]] = [
+                (
+                    "Reparación Completa Automática",
+                    "Ejecutar DISM ScanHealth -> RestoreHealth -> SFC -> Cleanup",
+                    lambda: self._confirm_quick_access(
+                        "Reparación Completa Automática",
+                        "¿Deseás ejecutar la Reparación Completa Automática (DISM + SFC + Cleanup)?\n\nEste proceso puede demorar varios minutos.",
+                        lambda: self._trigger_catalog_primary_action("util_full_repair"),
+                    ),
+                ),
+                (
+                    "Inventario de Equipo",
+                    "Abrir asistente de inventario WMI y registro en red",
+                    lambda: self._confirm_quick_access(
+                        "Inventario de Equipo",
+                        "¿Deseás abrir el asistente de Inventario de Equipo y Usuario?",
+                        self._open_inventory_dialog,
+                    ),
+                ),
+                (
+                    "Caché de Iconos y Registro",
+                    "Reconstruir caché de iconos y reiniciar explorer.exe",
+                    lambda: self._trigger_catalog_primary_action("util_icon_cache"),
+                ),
+                (
+                    "Sanitizer O365",
+                    "Abrir asistente Suite-M365-Saneamiento",
+                    lambda: self._confirm_quick_access(
+                        "Sanitizer O365",
+                        "¿Deseás abrir el asistente de saneamiento de Microsoft 365 (Suite-M365-Saneamiento)?",
+                        self._open_m365_sanitizer_dialog,
+                    ),
+                ),
+                (
+                    "Activación KMS",
+                    "Ejecutar script de activación KMS del perfil activo",
+                    lambda: self._confirm_quick_access(
+                        "Activación KMS",
+                        "¿Deseás ejecutar el script de activación KMS del perfil activo?",
+                        lambda: self._trigger_catalog_primary_action("kms_activation"),
+                    ),
+                ),
+                (
+                    "Impresoras de Oficina",
+                    "Instalar impresoras corporativas por IP",
+                    lambda: self._confirm_quick_access(
+                        "Impresoras de Oficina",
+                        "¿Deseás abrir el asistente de instalación de Impresoras de Oficina por IP?",
+                        self._open_printer_dialog,
+                    ),
+                ),
+                (
+                    "Credenciales de Servidores",
+                    "Registrar credenciales de servidores y accesos directos de red",
+                    lambda: self._confirm_quick_access(
+                        "Credenciales de Servidores",
+                        "¿Deseás abrir el asistente de Credenciales de Servidores y Accesos Directos?",
+                        self._open_credentials_dialog,
+                    ),
+                ),
+                (
+                    "Renovar IP y DNS (Completo)",
+                    "Ejecutar ipconfig /flushdns, /release, /renew y /registerdns",
+                    lambda: self._confirm_quick_access(
+                        "Renovar IP y DNS (Completo)",
+                        "¿Deseás renovar completamente la IP y la caché DNS (ipconfig /flushdns, /release, /renew y /registerdns)?",
+                        self._run_network_renew_ip_dns,
+                    ),
+                ),
+            ]
+        else:
+            quick_specs = [
+                (
+                    "Reparación Completa Automática",
+                    "Ejecutar DISM ScanHealth -> RestoreHealth -> SFC -> Cleanup",
+                    lambda: self._confirm_quick_access(
+                        "Reparación Completa Automática",
+                        "¿Deseás ejecutar la Reparación Completa Automática (DISM + SFC + Cleanup)?\n\nEste proceso puede demorar varios minutos.",
+                        lambda: self._trigger_catalog_primary_action("util_full_repair"),
+                    ),
+                ),
+                (
+                    "Reparar Explorer y Barra de Tareas",
+                    "Reiniciar Shell/StartMenu, limpiar TempState/IrisService y re-registrar AppX",
+                    lambda: self._confirm_quick_access(
+                        "Reparar Explorer y Barra de Tareas",
+                        "¿Deseás reparar el Explorador y la Barra de Tareas (reinicio de Shell, limpieza de caché y re-registro AppX)?",
+                        lambda: self._trigger_catalog_primary_action("repair_explorer_taskbar"),
+                    ),
+                ),
+                (
+                    "Caché de Iconos y Registro",
+                    "Reconstruir caché de iconos y reiniciar explorer.exe",
+                    lambda: self._trigger_catalog_primary_action("util_icon_cache"),
+                ),
+                (
+                    "Sanitizer O365",
+                    "Abrir asistente Suite-M365-Saneamiento",
+                    lambda: self._confirm_quick_access(
+                        "Sanitizer O365",
+                        "¿Deseás abrir el asistente de saneamiento de Microsoft 365 (Suite-M365-Saneamiento)?",
+                        self._open_m365_sanitizer_dialog,
+                    ),
+                ),
+                (
+                    "Activación KMS",
+                    "Ejecutar script de activación KMS del perfil activo",
+                    lambda: self._confirm_quick_access(
+                        "Activación KMS",
+                        "¿Deseás ejecutar el script de activación KMS del perfil activo?",
+                        lambda: self._trigger_catalog_primary_action("kms_activation"),
+                    ),
+                ),
+                (
+                    "Reparación Rápida de Red",
+                    "Ejecutar flushdns, release/renew, reinicio de adaptador y conectividad",
+                    lambda: self._confirm_quick_access(
+                        "Reparación Rápida de Red",
+                        "¿Deseás ejecutar la Reparación Rápida de Red (flushdns, release/renew, reinicio de adaptador y prueba de conectividad)?",
+                        self._run_network_quick_repair,
+                    ),
+                ),
+                (
+                    "Renovar IP y DNS (Completo)",
+                    "Ejecutar ipconfig /flushdns, /release, /renew y /registerdns",
+                    lambda: self._confirm_quick_access(
+                        "Renovar IP y DNS (Completo)",
+                        "¿Deseás renovar completamente la IP y la caché DNS (ipconfig /flushdns, /release, /renew y /registerdns)?",
+                        self._run_network_renew_ip_dns,
+                    ),
+                ),
+            ]
 
         qa_container = QWidget(self.sidebar_panel)
         qa_layout = QVBoxLayout(qa_container)
@@ -777,6 +887,18 @@ class MainWindow(QMainWindow):
             self._quick_access_buttons.append(btn)
 
         self._sidebar_layout.addWidget(qa_container)
+
+    def _confirm_quick_access(self, title: str, message: str, handler: Callable[[], None]) -> None:
+        """Solicita confirmación uniforme antes de ejecutar un Acceso Rápido."""
+        reply = QMessageBox.question(
+            self,
+            title,
+            message,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            handler()
 
     def _trigger_catalog_primary_action(self, item_id: str) -> None:
         rows = self._item_rows_by_id.get(item_id, [])

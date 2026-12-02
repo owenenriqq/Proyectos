@@ -15,6 +15,7 @@ import requests
 from src.config import AppConfig
 from src.system_tasks import (
     check_software_installed,
+    ensure_unc_host_reachable,
     format_task_exception,
     process_forticlient_zip,
     validate_unc_host,
@@ -185,6 +186,13 @@ class FileCopyWorker(QThread):
                 self.failed.emit(str(exc))
                 return
 
+        try:
+            ensure_unc_host_reachable(self.source, self.source)
+        except ConnectionError as exc:
+            self.log_message.emit(f"[ERROR] {exc}")
+            self.failed.emit(str(exc))
+            return
+
         src_path = Path(self.source)
         if not src_path.is_file():
             msg = f"No se encontró el archivo de origen: {self.source}"
@@ -273,6 +281,13 @@ class IsoMountWorker(QThread):
                 self.log_message.emit(f"[ERROR] {exc}")
                 self.failed.emit(str(exc))
                 return
+
+        try:
+            ensure_unc_host_reachable(self.image_path, self.label)
+        except ConnectionError as exc:
+            self.log_message.emit(f"[ERROR] {exc}")
+            self.failed.emit(str(exc))
+            return
 
         img = Path(self.image_path)
         if not img.is_file():
@@ -400,6 +415,13 @@ class ZipExtractWorker(QThread):
                 self.log_message.emit(f"[ERROR] {exc}")
                 self.failed.emit(str(exc))
                 return
+
+        try:
+            ensure_unc_host_reachable(self.zip_path, self.zip_path)
+        except ConnectionError as exc:
+            self.log_message.emit(f"[ERROR] {exc}")
+            self.failed.emit(str(exc))
+            return
 
         src = Path(self.zip_path)
         if not src.is_file():

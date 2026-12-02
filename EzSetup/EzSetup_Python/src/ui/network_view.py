@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PyQt6.QtCore import QPointF, QSize, Qt, QThread
-from PyQt6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
+from PyQt6.QtGui import QAction, QBrush, QColor, QIcon, QIntValidator, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -40,6 +41,7 @@ from src.modules.network.network_workers import (
     ConnectivityCheckWorker,
     DiagnosticWorker,
     NetworkTaskWorker,
+    PingStreamWorker,
 )
 
 ActionCallback = Callable[[], None]
@@ -705,21 +707,37 @@ class NetworkManagerView(QWidget):
         self.diag_port_input.setFixedWidth(72)
         probe_layout.addWidget(self.diag_port_input)
 
-        ping_btn = QPushButton("Ping", probe_card)
-        ping_btn.setObjectName("PrimaryButton")
-        ping_btn.clicked.connect(self._run_ping_diag)
-        probe_layout.addWidget(ping_btn)
+        self.diag_ping_count = QComboBox(probe_card)
+        self.diag_ping_count.addItems(["4", "8", "10", "20", "50", "100"])
+        self.diag_ping_count.setEditable(True)
+        self.diag_ping_count.setCurrentText("4")
+        if self.diag_ping_count.lineEdit() is not None:
+            self.diag_ping_count.lineEdit().setValidator(QIntValidator(1, 999, self.diag_ping_count))
+        self.diag_ping_count.setFixedWidth(66)
+        self.diag_ping_count.setToolTip("Cantidad de paquetes (-n)")
+        probe_layout.addWidget(self.diag_ping_count)
+
+        self.diag_ping_continuous = QCheckBox("Continuo (-t)", probe_card)
+        self.diag_ping_continuous.toggled.connect(self.diag_ping_count.setDisabled)
+        probe_layout.addWidget(self.diag_ping_continuous)
+
+        self.diag_ping_btn = QPushButton("Ping", probe_card)
+        self.diag_ping_btn.setObjectName("PrimaryButton")
+        self.diag_ping_btn.clicked.connect(self._run_ping_diag)
+        probe_layout.addWidget(self.diag_ping_btn)
 
         trace_btn = QPushButton("Traceroute", probe_card)
+        trace_btn.setObjectName("QueryButton")
         trace_btn.clicked.connect(self._run_tracert_diag)
         probe_layout.addWidget(trace_btn)
 
         ns_btn = QPushButton("NSLookup", probe_card)
+        ns_btn.setObjectName("QueryButton")
         ns_btn.clicked.connect(self._run_nslookup_diag)
         probe_layout.addWidget(ns_btn)
 
         tcp_btn = QPushButton("Probar Puerto", probe_card)
-        tcp_btn.setObjectName("SuccessButton")
+        tcp_btn.setObjectName("QueryButton")
         tcp_btn.clicked.connect(self._run_tcp_diag)
         probe_layout.addWidget(tcp_btn)
 
@@ -786,28 +804,28 @@ class NetworkManagerView(QWidget):
                 "Configuración IP Detallada (ipconfig /all)",
                 "Muestra concesiones DHCP, servidores DNS, MAC y sufijos de cada interfaz",
                 "Consultar",
-                "",
+                "QueryButton",
                 lambda: self._run_diagnostic("ipconfig /all", net_tasks.get_ipconfig_all),
             ),
             (
                 "Tabla de Enrutamiento IPv4 (route print -4)",
                 "Inspecciona rutas activas, métricas y puertas de enlace",
                 "Consultar",
-                "",
+                "QueryButton",
                 lambda: self._run_diagnostic("Tabla de Rutas", net_tasks.get_routing_table),
             ),
             (
                 "Caché ARP Local (arp -a)",
                 "Lista direcciones IP y MAC resueltas en la red local",
                 "Consultar",
-                "",
+                "QueryButton",
                 lambda: self._run_diagnostic("Tabla ARP", net_tasks.get_arp_table),
             ),
             (
                 "Generar Reporte Completo",
                 "Ejecuta Diagnóstico Integral + ipconfig /all + route print -4 + arp -a con separadores claros",
                 "Generar",
-                "SuccessButton",
+                "ReportButton",
                 lambda: self._run_diagnostic(
                     "Reporte Completo de Red",
                     lambda log: net_tasks.generate_full_diagnostic_report(log=log),
@@ -841,6 +859,7 @@ class NetworkManagerView(QWidget):
         out_header.addWidget(expand_btn)
 
         export_btn = QPushButton("Exportar (.txt)", container)
+        export_btn.setObjectName("ReportButton")
         export_btn.clicked.connect(self._export_diagnostic_output)
         out_header.addWidget(export_btn)
 
@@ -1135,11 +1154,72 @@ class NetworkManagerView(QWidget):
             QMessageBox.warning(self, "Destino inválido", str(exc))
             return None
 
+    def _set_ping_running_state(self, running: bool) -> None:
+        try:
+            if running:
+                self.diag_ping_btn.setText("Detener")
+                self.diag_ping_btn.setObjectName("DangerButton")
+            else:
+                self.diag_ping_btn.setText("Ping")
+                self.diag_ping_btn.setObjectName("PrimaryButton")
+            style = self.diag_ping_btn.style()
+            if style is not None:
+                style.unpolish(self.diag_ping_btn)
+                style.polish(self.diag_ping_btn)
+        except RuntimeError:
+            pass
+
+    def _append_ping_line(self, line: str) -> None:
+        try:
+            self.diag_output.appendPlainText(line)
+        except RuntimeError:
+            pass
+
     def _run_ping_diag(self) -> None:
+        active_worker = getattr(self, "_ping_worker", None)
+        if active_worker is not None and active_worker.isRunning():
+            active_worker.stop()
+            self._emit_log("[INFO] Deteniendo ping...")
+            return
+
         target = self._validate_target()
         if target is None:
             return
-        self._run_diagnostic(f"Ping {target}", lambda log: net_tasks.run_ping(target, log=log))
+
+        continuous = self.diag_ping_continuous.isChecked()
+        raw_count = self.diag_ping_count.currentText().strip()
+        try:
+            count = max(1, min(999, int(raw_count)))
+        except ValueError:
+            count = 4
+        self.diag_output.clear()
+        self.diag_output.appendPlainText(
+            f"[INFO] Ping {'-t' if continuous else f'-n {count}'} hacia {target}..."
+        )
+        self._set_ping_running_state(True)
+
+        worker = PingStreamWorker(target=target, count=count, continuous=continuous, parent=self)
+        self._ping_worker = worker
+        self._track_worker(worker, f"Ping {target}")
+
+        def _on_finished_code(code: int, w: PingStreamWorker = worker) -> None:
+            if getattr(self, "_ping_worker", None) is w:
+                self._ping_worker = None
+            self._set_ping_running_state(False)
+            self._emit_log(f"[INFO] Ping finalizado (código {code}).")
+
+        def _on_failed(msg: str, w: PingStreamWorker = worker) -> None:
+            if getattr(self, "_ping_worker", None) is w:
+                self._ping_worker = None
+            self._set_ping_running_state(False)
+            self._append_ping_line(f"[ERROR] {msg}")
+
+        worker.line_received.connect(self._append_ping_line)
+        worker.log_message.connect(self._emit_log)
+        worker.finished_code.connect(_on_finished_code)
+        worker.failed.connect(_on_failed)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
 
     def _run_vpn_endpoint_diag(self, label: str, endpoint_cfg: dict[str, Any]) -> None:
         if not callable(self._vpn_diagnostic_fn):
@@ -1220,6 +1300,10 @@ class NetworkManagerView(QWidget):
 
     def shutdown(self) -> None:
         """Detiene y espera limpiamente cualquier worker de red activo antes de cerrar."""
+        ping_worker = getattr(self, "_ping_worker", None)
+        if ping_worker is not None and ping_worker.isRunning():
+            ping_worker.stop()
+            ping_worker.wait(1500)
         if self._adapter_worker and self._adapter_worker.isRunning():
             self._adapter_worker.wait(1500)
         if self._connectivity_worker and self._connectivity_worker.isRunning():

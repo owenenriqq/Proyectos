@@ -1139,7 +1139,7 @@ def check_internet_connectivity(
 def run_ping(target: str, count: int = 4, log: LogCallback = _noop_log) -> str:
     """Ejecuta ping ICMP hacia un host o IP y retorna la salida completa."""
     clean_target = validate_host_or_ip(target)
-    safe_count = max(1, min(20, int(count)))
+    safe_count = max(1, min(100, int(count)))
     log(f"[INFO] Ejecutando ping -n {safe_count} {clean_target}...")
     code, stdout, stderr = _run_cmd(
         ["ping", "-n", str(safe_count), "-w", "2000", clean_target],
@@ -1151,6 +1151,54 @@ def run_ping(target: str, count: int = 4, log: LogCallback = _noop_log) -> str:
     else:
         log(f"[ADVERTENCIA] Ping a {clean_target} finalizó sin respuesta completa (código {code}).")
     return output or "(Sin salida)"
+
+
+def stream_ping(
+    target: str,
+    count: int = 4,
+    continuous: bool = False,
+    line_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+    log: LogCallback = _noop_log,
+) -> int:
+    """Ejecuta ping -n/-t transmitiendo stdout línea por línea sin bloquear la UI."""
+    clean_target = validate_host_or_ip(target)
+    cmd = ["ping"]
+    if continuous:
+        cmd.append("-t")
+        log(f"[INFO] Ejecutando ping -t {clean_target} (continuo)...")
+    else:
+        safe_count = max(1, min(100, int(count)))
+        cmd.extend(["-n", str(safe_count)])
+        log(f"[INFO] Ejecutando ping -n {safe_count} {clean_target}...")
+    cmd.extend(["-w", "2000", clean_target])
+
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="cp850",
+        errors="replace",
+        shell=False,
+        creationflags=_CREATE_NO_WINDOW,
+    )
+    try:
+        if proc.stdout is not None:
+            for raw_line in proc.stdout:
+                if stop_event is not None and stop_event.is_set():
+                    proc.terminate()
+                    break
+                line = raw_line.rstrip("\r\n")
+                if line and line_cb is not None:
+                    line_cb(line)
+        if stop_event is not None and stop_event.is_set() and proc.poll() is None:
+            proc.terminate()
+        code = proc.wait(timeout=5)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    return int(code)
 
 
 def run_traceroute(

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Callable
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
 from src.modules.network import net_tasks
 
@@ -63,6 +64,48 @@ class NetworkTaskWorker(QThread):
             self.failed.emit(msg)
 
 
+class PingStreamWorker(QThread):
+    """Worker QThread que transmite la salida de ping (-n / -t) línea por línea."""
+
+    line_received = pyqtSignal(str)
+    log_message = pyqtSignal(str)
+    finished_code = pyqtSignal(int)
+    failed = pyqtSignal(str)
+
+    def __init__(
+        self,
+        target: str,
+        count: int = 4,
+        continuous: bool = False,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._target = target
+        self._count = count
+        self._continuous = continuous
+        self._stop_event = threading.Event()
+
+    def stop(self) -> None:
+        """Solicita la detención limpia del proceso ping activo."""
+        self._stop_event.set()
+
+    def run(self) -> None:
+        try:
+            code = net_tasks.stream_ping(
+                self._target,
+                count=self._count,
+                continuous=self._continuous,
+                line_cb=self.line_received.emit,
+                stop_event=self._stop_event,
+                log=self.log_message.emit,
+            )
+            self.finished_code.emit(code)
+        except Exception as exc:
+            msg = f"Error al ejecutar ping hacia {self._target}: {net_tasks.format_task_exception(exc)}"
+            self.log_message.emit(f"[ERROR] {msg}")
+            self.failed.emit(msg)
+
+
 class DiagnosticWorker(QThread):
     """Ejecuta pruebas de diagnóstico de red y emite la salida textual completa."""
 
@@ -82,5 +125,47 @@ class DiagnosticWorker(QThread):
             self.output_ready.emit(output or "")
         except Exception as exc:
             msg = net_tasks.format_task_exception(exc)
+            self.log_message.emit(f"[ERROR] {msg}")
+            self.failed.emit(msg)
+
+
+class PingStreamWorker(QThread):
+    """Worker QThread que transmite la salida de ping (-n / -t) línea por línea."""
+
+    line_received = pyqtSignal(str)
+    log_message = pyqtSignal(str)
+    finished_code = pyqtSignal(int)
+    failed = pyqtSignal(str)
+
+    def __init__(
+        self,
+        target: str,
+        count: int = 4,
+        continuous: bool = False,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._target = target
+        self._count = count
+        self._continuous = continuous
+        self._stop_event = threading.Event()
+
+    def stop(self) -> None:
+        """Solicita la detención limpia del proceso ping activo."""
+        self._stop_event.set()
+
+    def run(self) -> None:
+        try:
+            code = net_tasks.stream_ping(
+                self._target,
+                count=self._count,
+                continuous=self._continuous,
+                line_cb=self.line_received.emit,
+                stop_event=self._stop_event,
+                log=self.log_message.emit,
+            )
+            self.finished_code.emit(code)
+        except Exception as exc:
+            msg = f"Error al ejecutar ping hacia {self._target}: {net_tasks.format_task_exception(exc)}"
             self.log_message.emit(f"[ERROR] {msg}")
             self.failed.emit(msg)
