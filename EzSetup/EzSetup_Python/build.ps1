@@ -51,9 +51,6 @@ if ($LASTEXITCODE -ne 0) {
 
 $DistAppDir = Join-Path $ProjectRoot "dist\EzSetup"
 Copy-Item -Path (Join-Path $ProjectRoot "config.json") -Destination (Join-Path $DistAppDir "config.json") -Force
-foreach ($SubDir in @("Office", "Nitro", "Tecnica", "KMS")) {
-    New-Item -ItemType Directory -Path (Join-Path $DistAppDir "Recursos\$SubDir") -Force | Out-Null
-}
 if (Test-Path $CredentialsEnc -PathType Leaf) {
     Copy-Item -Path $CredentialsEnc -Destination (Join-Path $DistAppDir "credentials.enc") -Force
 }

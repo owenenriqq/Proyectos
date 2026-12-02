@@ -7,7 +7,7 @@
 - **Stack**: `PyQt6` (tema oscuro QSS en `src/ui/styles.py`), `requests` (descargas por streaming `.tmp`), `cryptography` (`AES-256-GCM` + `PBKDF2HMAC-SHA256`), `pywin32`, `wmi` y `pyinstaller`.
 - **Seguridad y portabilidad**: `shell=False` + `CREATE_NO_WINDOW` en subprocesos, validación UNC (`validate_unc_host`), `src/modules/utilities/` y `src/modules/network/` 100% libres de referencias a Eidico/`src.config`, y resolución prioritaria `resolve_config_path()` (externo junto al `.exe` > `_MEIPASS` > desarrollo).
 - **Ejecución local**: `.venv\Scripts\python.exe main.py` (o `--no-elevate` para pruebas sin UAC).
-- **Compilación**: `powershell -ExecutionPolicy Bypass -File build.ps1` (`dist\EzSetup\EzSetup.exe` `--onedir --windowed --uac-admin`, copiando `config.json` neutro y creando `dist\EzSetup\Recursos\`).
+- **Compilación**: `powershell -ExecutionPolicy Bypass -File build.ps1` (`dist\EzSetup\EzSetup.exe` `--onedir --windowed --uac-admin`, copiando únicamente `config.json` neutro).
 
 ---
 
@@ -16,11 +16,6 @@
 ```text
 EzSetup_Python/
 ├── .venv/                              # Entorno virtual Python 3.12 (gitignored)
-├── Recursos/                           # Carpeta portable creada en ejecución (gitignored)
-│   ├── Office/                         # ProPlus2021Retail.img, ProjectPro2021Retail.img, VisioPro2021Retail.img
-│   ├── Nitro/                          # Instalador/paquete de Nitro PDF Pro
-│   ├── Tecnica/                        # Instaladores de AutoCAD 2021 y Revit LT 2020.1
-│   └── KMS/                            # KMS.txt y script .bat de activación
 ├── assets/
 │   ├── EzSetup.ico                     # Ícono oficial
 │   ├── check_dark.png                  # Indicador QCheckBox
@@ -69,13 +64,13 @@ EzSetup_Python/
 
 ### Estado Vigente (`v3.0.0` — Modo Portable / Neutro)
 - **Portabilidad y Perfiles (`src/config.py`, `main.py`, `src/system_tasks.py`, `config.json`, `config.eidico.json`)**:
-  - **Perfil Neutro por defecto (`config.json`)**: 100% libre de referencias corporativas (`corporate_servers: []`, `vpn_profiles: []`), con rutas relativas a `Recursos\Office\`, `Recursos\Nitro\`, `Recursos\Tecnica\` y `Recursos\KMS\` creadas automáticamente por `ensure_resources_dirs()`.
+  - **Perfil Neutro por defecto (`config.json`)**: 100% libre de referencias corporativas (`corporate_servers: []`, `vpn_profiles: []`), sin auto-creación de `Recursos\`. Resuelve dinámicamente `<Unidad>\Software\` mediante `resolve_software_root()` (unidad actual de la app o escaneo `D:`..`Z:` vía `GetDriveTypeW` priorizando `DRIVE_REMOVABLE` y luego `DRIVE_FIXED`).
   - **Perfil Corporativo (`--profile eidico` o `--config <ruta>`)**: carga `config.eidico.json` (gitignored), habilitando la pestaña **`EIDICO`** al inicio, píldoras de servidores (`172.30.0.13` y `172.31.11.146`) en el header y fila **`Verificar VPN`** en `Diagnóstico de Red`.
 - **UI/UX y Navegación (`src/ui/main_window.py`, `src/ui/styles.py`, `config.json`)**:
   - Barra lateral compacta (`245px`) con 3 categorías raíz: **`Instaladores`** (inicio por defecto), **`Reparaciones y Diagnóstico`** y **`Redes`** (desplegado por defecto con conectores en `L` dibujados con `QPainter` y margen izquierdo `34px` sin solapamiento en hover), más sección inferior **`ACCESOS RÁPIDOS`** de 7 botones (`Reparación Completa Automática`, `Reparar Explorer y Barra de Tareas`, `Caché de Iconos y Registro`, `Sanitizer O365`, `Activación KMS`, `Reparación Rápida de Red`, `Renovar IP y DNS (Completo)`). Categorías ausentes o con `"enabled": false` (como `EIDICO`) no se renderizan.
   - Header sin píldoras IP cuando `corporate_servers` está vacío (conserva indicador `Administrador`/`Sin UAC` y botón `Verificar Red`, que en modo neutro ejecuta verificación de salida a Internet y DNS actualizando la píldora de `Redes` y la barra inferior).
-  - **Instaladores**: subgrupo **`OFIMÁTICA`** (Office ProPlus 2021, Project Pro 2021 y Visio Pro 2021 desde `Recursos\Office\` con `Descargar IMG oficial` en `⋮` hacia `Recursos\Office\`, más Nitro PDF Pro desde `Recursos\Nitro\`) y subgrupo **`CAD Y BIM`** (AutoCAD 2021 y Revit LT 2020.1 desde `Recursos\Tecnica\`).
-  - **Reparaciones y Diagnóstico**: incluye `Reparar Explorer y Barra de Tareas` (`repair_explorer_taskbar` en `src/system_tasks.py`: reinicio de procesos Shell/StartMenu/SearchHost, limpieza de `TempState`/`IrisService` y re-registro AppX); sin `.NET Framework 3.5`, `Gestor de Redes` ni `Hard Disk Sentinel Pro`; `Activación KMS` apuntando a `Recursos\KMS\`.
+  - **Instaladores**: subgrupo **`OFIMÁTICA`** (Office ProPlus 2021 como `O365ProPlus2021Retail.img`, Project Pro 2021 y Visio Pro 2021 desde `Software\Ofimatica\` con `Descargar IMG oficial` en `⋮` hacia `Software\Ofimatica\` o `Descargas` como respaldo; más Nitro PDF Pro MSI en `Software\Ofimatica\NitroPDF\nitro_pro13_x64.msi` con acción `Patch` en `⋮` y soporte `msiexec.exe /i` en `workers.py`/`system_tasks.py`) y subgrupo **`CAD Y BIM`** (AutoCAD 2021 con acciones `⋮` `Crack` y `Bloquear Firewall y Caché` vía `block_autodesk_firewall_and_cache`, más Revit LT 2020.1 con `Crack` en `⋮`).
+  - **Reparaciones y Diagnóstico**: incluye `Reparar Explorer y Barra de Tareas` (`repair_explorer_taskbar` en `src/system_tasks.py`: reinicio de procesos Shell/StartMenu/SearchHost, limpieza de `TempState`/`IrisService` y re-registro AppX); sin `.NET Framework 3.5`, `Gestor de Redes` ni `Hard Disk Sentinel Pro`; `Activación KMS` apuntando a `Software\Ofimatica\kms.bat` (sin referencias a `KMS.txt`).
 - **Vista Redes (`src/ui/network_view.py`)**:
   - `NetworkManagerView` montada directo en `MainWindow.stack` con 2 subvistas: **`Adaptadores y Caché`** (interfaces detectadas con `Solo conectados` activo por defecto + `ncpa.cpl` + secuencias automáticas `Reparación Rápida de Red`, renovación IP/DNS con reporte de IPv4 actual/lease y reparación TCP/IP) y **`Diagnóstico de Red`** (pruebas activas + tablas del sistema + salida amplia; barra `Verificar VPN` oculta cuando `vpn_profiles` está vacío). `src/modules/network/` libre de referencias corporativas.
 - **Suite-M365-Saneamiento (`src/modules/m365_wrapper.py`, `src/ui/dialogs.py`)**:
@@ -86,4 +81,4 @@ EzSetup_Python/
 ## 4. Próximos Pasos
 
 1. Compilar `dist\EzSetup\EzSetup.exe` manualmente cuando se requiera con `powershell -ExecutionPolicy Bypass -File build.ps1`.
-2. Probar `dist\EzSetup\EzSetup.exe` en un equipo Windows 10/11 limpio desde pendrive verificando la descarga de los `.img` de Office en `Recursos\Office\`.
+2. Probar `dist\EzSetup\EzSetup.exe` en un equipo Windows 10/11 limpio desde pendrive verificando la resolución de `<Unidad>\Software\` y la descarga de los `.img` de Office.

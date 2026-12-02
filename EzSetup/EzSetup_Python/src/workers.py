@@ -313,8 +313,12 @@ class IsoMountWorker(QThread):
                 )
 
             self.log_message.emit(f"[INFO] Ejecutando instalador: {installer_path}")
+            if installer_path.suffix.lower() == ".msi":
+                cmd = ["msiexec.exe", "/i", str(installer_path)]
+            else:
+                cmd = [str(installer_path)]
             subprocess.Popen(
-                [str(installer_path)],
+                cmd,
                 cwd=str(installer_path.parent),
                 shell=False,
             )

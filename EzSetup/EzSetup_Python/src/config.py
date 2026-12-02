@@ -50,8 +50,6 @@ REQUIRED_APP_KEYS = (
     "server_check_interval_ms",
 )
 
-RESOURCE_SUBDIRS = ("Office", "Nitro", "Tecnica", "KMS")
-
 # GUIDs oficiales de carpetas conocidas de Windows (KnownFolders)
 _FOLDERID_DOWNLOADS = "{374DE290-123F-4565-9164-39C4925E467B}"
 _FOLDERID_PICTURES = "{33E28130-4E1E-4676-835A-98395C3BC3BB}"
@@ -115,14 +113,33 @@ def resolve_bundle_root() -> Path:
     return resolve_app_root()
 
 
-def ensure_resources_dirs(app_root: Path | None = None) -> Path:
-    """Crea automáticamente Recursos\\ y sus subcarpetas relativas al directorio base."""
-    base = app_root or resolve_app_root()
-    resources_root = base / "Recursos"
-    resources_root.mkdir(parents=True, exist_ok=True)
-    for subdir in RESOURCE_SUBDIRS:
-        (resources_root / subdir).mkdir(parents=True, exist_ok=True)
-    return resources_root
+def resolve_software_root() -> Path | None:
+    """Resuelve dinámicamente la carpeta Software\\ en la unidad actual o unidades D:-Z:."""
+    app_drive = resolve_app_root().drive
+    if app_drive:
+        local_candidate = Path(f"{app_drive}\\Software")
+        if local_candidate.is_dir():
+            return local_candidate
+
+    if os.name != "nt":
+        return None
+
+    get_drive_type = ctypes.windll.kernel32.GetDriveTypeW
+    # Prioridad: 2 = DRIVE_REMOVABLE, 3 = DRIVE_FIXED
+    for target_type in (2, 3):
+        for code in range(ord("D"), ord("Z") + 1):
+            letter = chr(code)
+            if app_drive and f"{letter}:".upper() == app_drive.upper():
+                continue
+            root_str = f"{letter}:\\"
+            try:
+                if get_drive_type(root_str) == target_type:
+                    candidate = Path(f"{letter}:\\Software")
+                    if candidate.is_dir():
+                        return candidate
+            except OSError:
+                continue
+    return None
 
 
 class AppConfig:
@@ -196,7 +213,6 @@ class AppConfig:
             raise ConfigError(f"No se pudo leer {config_path}: {exc}") from exc
 
         cls._validate(data, config_path)
-        ensure_resources_dirs()
         return cls(data=data, source_path=config_path)
 
     @staticmethod
@@ -304,10 +320,20 @@ class AppConfig:
         return value
 
     def resolve_path(self, raw_path: str) -> Path:
-        """Expande variables de entorno y resuelve rutas relativas respecto a resolve_app_root()."""
+        """Expande variables de entorno y resuelve rutas relativas respecto a Software\\ o resolve_app_root()."""
         expanded = os.path.expandvars(str(raw_path).strip())
         if not expanded:
             return resolve_app_root()
+        normalized_rel = expanded.replace("/", "\\")
+        lower_rel = normalized_rel.lower()
+        if lower_rel == "software" or lower_rel.startswith("software\\"):
+            software_root = resolve_software_root()
+            if software_root is None:
+                raise FileNotFoundError(
+                    "No se detectó la carpeta Software\\ en ninguna unidad conectada."
+                )
+            sub_rel = normalized_rel[len("software"):].lstrip("\\")
+            return software_root / sub_rel if sub_rel else software_root
         candidate = Path(expanded)
         if not candidate.is_absolute():
             return resolve_app_root() / candidate

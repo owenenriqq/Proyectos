@@ -802,12 +802,11 @@ def copy_openvpn_configs(config: AppConfig, log: LogCallback = _noop_log) -> str
 
 
 def install_nitropdf_lan(config: AppConfig, log: LogCallback = _noop_log) -> str:
-    """Instala Nitro PDF Pro desde la carpeta portable Recursos\\Nitro\\ (.zip, .msi o .exe)."""
+    """Instala Nitro PDF Pro desde la carpeta portable Software\\Ofimatica\\NitroPDF\\ (.zip, .msi o .exe)."""
     try:
         nitro_dir = config.get_local_path("nitro_dir")
     except Exception:
-        nitro_dir = config.resolve_path("Recursos\\Nitro")
-    nitro_dir.mkdir(parents=True, exist_ok=True)
+        nitro_dir = config.resolve_path("Software\\Ofimatica\\NitroPDF")
 
     direct_installers = sorted(
         p for p in nitro_dir.iterdir()
@@ -831,7 +830,7 @@ def install_nitropdf_lan(config: AppConfig, log: LogCallback = _noop_log) -> str
     if not zip_files:
         raise FileNotFoundError(
             f"No se encontró ningún instalador (.msi, .exe o .zip) en {nitro_dir}. "
-            "Copiá el paquete de Nitro PDF Pro en Recursos\\Nitro\\."
+            "Copiá el paquete de Nitro PDF Pro en Software\\Ofimatica\\NitroPDF\\."
         )
 
     zip_path = zip_files[0]
@@ -1042,6 +1041,74 @@ def apply_autocad_firewall_block(config: AppConfig, log: LogCallback = _noop_log
         )
 
     return summary_line or "Bloqueo de Firewall para AutoCAD 2021 aplicado."
+
+
+def block_autodesk_firewall_and_cache(config: AppConfig, log: LogCallback = _noop_log) -> str:
+    """Bloquea ejecutables de Autodesk en Firewall (In/Out) y limpia caché ADUT."""
+    ps_cmd = (
+        "$ErrorActionPreference = 'Stop'; "
+        "$group = 'EzSetup_Autodesk_Block'; "
+        "Remove-NetFirewallRule -Group $group -ErrorAction SilentlyContinue; "
+        "$dirs = @("
+        "(Join-Path $env:ProgramFiles 'Autodesk\\AutoCAD 2021'), "
+        "(Join-Path ${env:ProgramFiles(x86)} 'Common Files\\Autodesk Shared\\AdskLicensing'), "
+        "(Join-Path $env:AppData 'Autodesk\\ADPSDK')"
+        "); "
+        "$created = 0; "
+        "foreach ($dir in $dirs) { "
+        "if (-not (Test-Path -LiteralPath $dir)) { Write-Output \"[ADVERTENCIA] Carpeta no encontrada: $dir\"; continue }; "
+        "Write-Output \"[INFO] Escaneando ejecutables en: $dir\"; "
+        "$exes = Get-ChildItem -LiteralPath $dir -Filter '*.exe' -Recurse -File -ErrorAction SilentlyContinue; "
+        "foreach ($exe in $exes) { "
+        "$parentDir = $exe.Directory.Name; "
+        "$exeName = $exe.BaseName; "
+        "$baseName = \"Block_Autodesk_${parentDir}_${exeName}\"; "
+        "New-NetFirewallRule -DisplayName \"$baseName - In\" -Direction Inbound -Program $exe.FullName -Action Block -Profile Any -Enabled True -Group $group | Out-Null; "
+        "New-NetFirewallRule -DisplayName \"$baseName - Out\" -Direction Outbound -Program $exe.FullName -Action Block -Profile Any -Enabled True -Group $group | Out-Null; "
+        "$created += 2 "
+        "} "
+        "}; "
+        "Stop-Process -Name 'AdSSO','ADPClientService','AdAppMgrSvc' -Force -ErrorAction SilentlyContinue; "
+        "$cacheDirs = @((Join-Path $env:ProgramData 'Autodesk\\ADUT'), (Join-Path $env:AppData 'Autodesk\\ADUT')); "
+        "$cleaned = @(); "
+        "foreach ($cd in $cacheDirs) { "
+        "if (Test-Path -LiteralPath $cd) { "
+        "Remove-Item -LiteralPath $cd -Recurse -Force -ErrorAction SilentlyContinue; "
+        "if (-not (Test-Path -LiteralPath $cd)) { $cleaned += $cd; Write-Output \"[OK] Caché eliminada: $cd\" } "
+        "else { Write-Output \"[ADVERTENCIA] No se pudo eliminar completamente: $cd\" } "
+        "} else { Write-Output \"[INFO] Caché no presente: $cd\" } "
+        "}; "
+        "$cleanedText = if ($cleaned.Count -gt 0) { $cleaned -join ', ' } else { 'ninguna' }; "
+        "Write-Output \"[OK] Reglas de Firewall creadas: $created | Cachés ADUT limpiadas: $cleanedText\""
+    )
+
+    log("[INFO] Aplicando bloqueo en Firewall de Windows y limpiando caché ADUT de Autodesk...")
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+        capture_output=True,
+        text=True,
+        shell=False,
+        creationflags=_CREATE_NO_WINDOW,
+    )
+
+    summary_line = ""
+    for line in (result.stdout or "").splitlines():
+        clean = line.strip()
+        if clean:
+            log(clean)
+            if clean.startswith("[OK] Reglas de Firewall"):
+                summary_line = clean
+    for line in (result.stderr or "").splitlines():
+        clean = line.strip()
+        if clean:
+            log(f"[STDERR] {clean}")
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Error al bloquear Firewall y limpiar caché de Autodesk (código {result.returncode})."
+        )
+
+    return summary_line or "Bloqueo de Firewall y limpieza de caché Autodesk aplicados."
 
 
 def run_direct_installer(
@@ -1323,8 +1390,13 @@ def run_generic_exe(
     log: LogCallback = _noop_log,
     config: AppConfig | None = None,
 ) -> str:
-    """Ejecuta un binario .exe configurado en config.json."""
+    """Ejecuta un binario .exe (o .msi vía msiexec) configurado en config.json."""
     exe_path = _ensure_unc_exists(path_str, label, config=config)
+    if exe_path.suffix.lower() == ".msi":
+        cmd_args = ["/i", str(exe_path), *(args or [])]
+        log(f"[INFO] Ejecutando MSI {label}: {exe_path}")
+        _launch_detached("msiexec.exe", cmd_args, cwd=exe_path.parent)
+        return f"Instalador MSI de {label} iniciado."
     log(f"[INFO] Ejecutando {label}: {exe_path}")
     _launch_detached(exe_path, args=args, cwd=exe_path.parent)
     return f"{label} iniciado."
@@ -1840,6 +1912,7 @@ TASK_REGISTRY: dict[str, Callable[[AppConfig, LogCallback], str]] = {
     "cleanup_nitropdf_temp": cleanup_nitropdf_temp,
     "open_autocad_instructions": open_autocad_instructions,
     "apply_autocad_firewall_block": apply_autocad_firewall_block,
+    "block_autodesk_firewall_and_cache": block_autodesk_firewall_and_cache,
     "open_optional_features": open_optional_features,
     "hdsentinel_replace_exe": hdsentinel_replace_exe,
     "repair_explorer_taskbar": repair_explorer_taskbar,

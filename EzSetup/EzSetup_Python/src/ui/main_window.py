@@ -43,7 +43,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src import system_tasks
-from src.config import AppConfig, ConfigError, ensure_resources_dirs
+from src.config import AppConfig, ConfigError
 from src.modules import m365_wrapper, utilities_tasks
 from src.modules.network.network_workers import ConnectivityCheckWorker
 from src.ui.dialogs import (
@@ -1461,11 +1461,17 @@ class MainWindow(QMainWindow):
         else:
             info = {"url": direct_url, "filename": direct_filename, "open_after_download": True}
 
-        ensure_resources_dirs()
         raw_dest_dir = str(direct_dest_dir or info.get("dest_dir", "")).strip()
         if raw_dest_dir:
-            dest_dir = self.config.resolve_path(raw_dest_dir)
-            dest_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                dest_dir = self.config.resolve_path(raw_dest_dir)
+                dest_dir.mkdir(parents=True, exist_ok=True)
+            except FileNotFoundError:
+                dest_dir = self.config.get_downloads_dir()
+                self.append_log(
+                    "[ADVERTENCIA] No se detectó la carpeta Software\\ en ninguna unidad conectada. "
+                    f"Se guardará en Descargas: {dest_dir}"
+                )
         else:
             dest_dir = self.config.get_downloads_dir()
         chunk_size = int(self.config.app.get("copy_chunk_size_bytes", 65536))
@@ -1562,7 +1568,13 @@ class MainWindow(QMainWindow):
         )
 
     def _mount_and_install(self, image_path: str, setup_rel: str, label: str) -> None:
-        resolved_image = str(self.config.resolve_path(image_path)) if image_path.strip() else ""
+        try:
+            resolved_image = str(self.config.resolve_path(image_path)) if image_path.strip() else ""
+        except FileNotFoundError as exc:
+            msg = str(exc)
+            self.append_log(f"[ERROR] {msg}")
+            QMessageBox.warning(self, label, msg)
+            return
         worker = IsoMountWorker(
             image_path=resolved_image,
             setup_relative_path=setup_rel,

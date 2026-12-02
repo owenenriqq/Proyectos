@@ -11,7 +11,7 @@
   "corporate_servers": [],
   "vpn_profiles": [],
   "local_paths": {
-    "nitro_dir": "Recursos\\Nitro",
+    "nitro_dir": "Software\\Ofimatica\\NitroPDF",
     "nitro_temp_extract_dir": "%TEMP%\\EzSetup_NitroPDF",
     "battery_report_path": "%TEMP%\\battery-report.html",
     "credential_manager_shell": "shell:::{1206F5F1-0569-412C-8FEC-3204630DFB70}",
@@ -33,34 +33,34 @@
   "urls": {
     "office_proplus_2021_img": {
       "url": "https://officecdn.microsoft.com/db/492350F6-3A01-4F97-B9C0-C7C6DDF67D60/media/es-ES/ProPlus2021Retail.img",
-      "filename": "ProPlus2021Retail.img",
-      "dest_dir": "Recursos\\Office",
+      "filename": "O365ProPlus2021Retail.img",
+      "dest_dir": "Software\\Ofimatica",
       "open_after_download": false
     },
     "project_pro_2021_img": {
       "url": "https://officecdn.microsoft.com/db/492350F6-3A01-4F97-B9C0-C7C6DDF67D60/media/es-ES/ProjectPro2021Retail.img",
       "filename": "ProjectPro2021Retail.img",
-      "dest_dir": "Recursos\\Office",
+      "dest_dir": "Software\\Ofimatica",
       "open_after_download": false
     },
     "visio_pro_2021_img": {
       "url": "https://officecdn.microsoft.com/db/492350F6-3A01-4F97-B9C0-C7C6DDF67D60/media/es-ES/VisioPro2021Retail.img",
       "filename": "VisioPro2021Retail.img",
-      "dest_dir": "Recursos\\Office",
+      "dest_dir": "Software\\Ofimatica",
       "open_after_download": false
     }
   },
   "unc_paths": {
     "office": {
-      "proplus_2021_img": "Recursos\\Office\\ProPlus2021Retail.img",
-      "project_pro_2021_img": "Recursos\\Office\\ProjectPro2021Retail.img",
-      "visio_pro_2021_img": "Recursos\\Office\\VisioPro2021Retail.img",
+      "proplus_2021_img": "Software\\Ofimatica\\O365ProPlus2021Retail.img",
+      "project_pro_2021_img": "Software\\Ofimatica\\ProjectPro2021Retail.img",
+      "visio_pro_2021_img": "Software\\Ofimatica\\VisioPro2021Retail.img",
       "office_setup_rel": "Office\\Setup64.exe"
     },
     "tecnica": {
-      "autocad_2021_iso": "Recursos\\Tecnica\\Autodesk_AutoCAD_2021_ML_x64.iso",
+      "autocad_2021_iso": "Software\\Autodesk\\Autodesk.AutoCAD.2021.Multilingual.Incl.Kg\\Autodesk_AutoCAD_2021_ML_x64.iso",
       "autocad_2021_setup_rel": "Setup.exe",
-      "autocad_2021_instructions": "Recursos\\Tecnica\\Instrucciones.txt",
+      "autocad_2021_instructions": "Software\\Autodesk\\Autodesk.AutoCAD.2021.Multilingual.Incl.Kg\\Instrucciones.txt",
       "autocad_2021_firewall": {
         "in_out_dirs": [
           "%ProgramFiles%\\Autodesk\\AutoCAD 2021",
@@ -73,7 +73,7 @@
         "in_out_rule_prefix": "Block_Autodesk_",
         "recursive_out_rule_prefix": "ACAD_Recursive_Block_"
       },
-      "revit_lt_2020_exe": "Recursos\\Tecnica\\RevitLT_2020_G1_Win_64bit_r1_dlm_001_004.sfx.exe"
+      "revit_lt_2020_exe": "Software\\Autodesk\\Autodesk Revit LT 2020.1 (x64) Multilanguage\\RevitLT_2020_G1_Win_64bit_r1_dlm_001_004.sfx.exe"
     }
   },
   "menus": [
@@ -87,20 +87,20 @@
             {
               "id": "office_proplus_2021",
               "title": "Office ProPlus 2021",
-              "subtitle": "Montaje automático de imagen IMG desde Recursos\\Office y descarga oficial",
+              "subtitle": "Montaje automático de imagen IMG desde Software\\Ofimatica\\ y descarga oficial",
               "actions": [
                 {
                   "label": "Descargar IMG oficial",
                   "style": "",
                   "type": "url",
                   "url_key": "office_proplus_2021_img",
-                  "tooltip": "Descargar ProPlus2021Retail.img oficial desde Microsoft CDN en Recursos\\Office\\"
+                  "tooltip": "Descargar O365ProPlus2021Retail.img oficial desde Microsoft CDN en Software\\Ofimatica\\"
                 },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
                   "type": "iso",
-                  "path": "Recursos\\Office\\ProPlus2021Retail.img",
+                  "path": "Software\\Ofimatica\\O365ProPlus2021Retail.img",
                   "setup_rel": "Office\\Setup64.exe"
                 }
               ]
@@ -108,20 +108,20 @@
             {
               "id": "project_pro_2021",
               "title": "Project Pro 2021",
-              "subtitle": "Montaje automático de imagen IMG desde Recursos\\Office y descarga oficial",
+              "subtitle": "Montaje automático de imagen IMG desde Software\\Ofimatica\\ y descarga oficial",
               "actions": [
                 {
                   "label": "Descargar IMG oficial",
                   "style": "",
                   "type": "url",
                   "url_key": "project_pro_2021_img",
-                  "tooltip": "Descargar ProjectPro2021Retail.img oficial desde Microsoft CDN en Recursos\\Office\\"
+                  "tooltip": "Descargar ProjectPro2021Retail.img oficial desde Microsoft CDN en Software\\Ofimatica\\"
                 },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
                   "type": "iso",
-                  "path": "Recursos\\Office\\ProjectPro2021Retail.img",
+                  "path": "Software\\Ofimatica\\ProjectPro2021Retail.img",
                   "setup_rel": "Office\\Setup64.exe"
                 }
               ]
@@ -129,20 +129,20 @@
             {
               "id": "visio_pro_2021",
               "title": "Visio Pro 2021",
-              "subtitle": "Montaje automático de imagen IMG desde Recursos\\Office y descarga oficial",
+              "subtitle": "Montaje automático de imagen IMG desde Software\\Ofimatica\\ y descarga oficial",
               "actions": [
                 {
                   "label": "Descargar IMG oficial",
                   "style": "",
                   "type": "url",
                   "url_key": "visio_pro_2021_img",
-                  "tooltip": "Descargar VisioPro2021Retail.img oficial desde Microsoft CDN en Recursos\\Office\\"
+                  "tooltip": "Descargar VisioPro2021Retail.img oficial desde Microsoft CDN en Software\\Ofimatica\\"
                 },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
                   "type": "iso",
-                  "path": "Recursos\\Office\\VisioPro2021Retail.img",
+                  "path": "Software\\Ofimatica\\VisioPro2021Retail.img",
                   "setup_rel": "Office\\Setup64.exe"
                 }
               ]
@@ -150,7 +150,7 @@
             {
               "id": "nitro_pdf_pro",
               "title": "Nitro PDF Pro",
-              "subtitle": "Instalador local desde Recursos\\Nitro\\ y limpieza temporal",
+              "subtitle": "Instalador MSI desde Software\\Ofimatica\\NitroPDF\\ y limpieza temporal",
               "actions": [
                 {
                   "label": "Limpiar",
@@ -160,18 +160,18 @@
                   "tooltip": "Eliminar carpeta temporal de NitroPDF"
                 },
                 {
-                  "label": "Abrir carpeta",
+                  "label": "Patch",
                   "style": "",
                   "type": "explorer",
-                  "path": "Recursos\\Nitro",
-                  "tooltip": "Abrir carpeta Recursos\\Nitro en el Explorador de Windows"
+                  "path": "Software\\Ofimatica\\NitroPDF",
+                  "tooltip": "Abrir carpeta Software\\Ofimatica\\NitroPDF en el Explorador de Windows"
                 },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
-                  "type": "task",
-                  "task": "install_nitropdf_lan",
-                  "tooltip": "Instalar Nitro PDF Pro desde Recursos\\Nitro\\"
+                  "type": "msi",
+                  "path": "Software\\Ofimatica\\NitroPDF\\nitro_pro13_x64.msi",
+                  "tooltip": "Instalar Nitro PDF Pro desde Software\\Ofimatica\\NitroPDF\\"
                 }
               ]
             }
@@ -183,41 +183,49 @@
             {
               "id": "autocad_2021",
               "title": "Autodesk AutoCAD 2021",
-              "subtitle": "Montaje de ISO desde Recursos\\Tecnica\\, reglas de Firewall e instructivo",
+              "subtitle": "Montaje de ISO desde Software\\Autodesk\\, reglas de Firewall y caché",
               "actions": [
                 {
-                  "label": "Firewall",
+                  "label": "Crack",
+                  "style": "",
+                  "type": "explorer",
+                  "path": "Software\\Autodesk\\Autodesk.AutoCAD.2021.Multilingual.Incl.Kg",
+                  "tooltip": "Abrir carpeta de Crack de AutoCAD 2021 en el Explorador de Windows"
+                },
+                {
+                  "label": "Bloquear Firewall y Caché",
                   "style": "",
                   "type": "task",
-                  "task": "apply_autocad_firewall_block",
-                  "tooltip": "Aplicar reglas de bloqueo Inbound/Outbound en Firewall de Windows sin duplicar"
+                  "task": "block_autodesk_firewall_and_cache",
+                  "confirm": "¿Bloquear ejecutables de Autodesk en el Firewall y limpiar caché ADUT?\n\nSe detendrán servicios auxiliares de Autodesk, se crearán reglas de bloqueo In/Out y se eliminarán las carpetas ADUT.",
+                  "tooltip": "Crear reglas de bloqueo In/Out en Firewall y limpiar caché ADUT de Autodesk"
                 },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
                   "type": "iso",
-                  "path": "Recursos\\Tecnica\\Autodesk_AutoCAD_2021_ML_x64.iso",
+                  "path": "Software\\Autodesk\\Autodesk.AutoCAD.2021.Multilingual.Incl.Kg\\Autodesk_AutoCAD_2021_ML_x64.iso",
                   "setup_rel": "Setup.exe"
-                },
-                {
-                  "label": "Instructivo",
-                  "style": "",
-                  "type": "task",
-                  "task": "open_autocad_instructions",
-                  "tooltip": "Abrir Recursos\\Tecnica\\Instrucciones.txt de AutoCAD 2021"
                 }
               ]
             },
             {
               "id": "revit_lt_2020",
               "title": "Autodesk Revit LT 2020.1",
-              "subtitle": "Instalador autoextraíble x64 Multilanguage desde Recursos\\Tecnica\\",
+              "subtitle": "Instalador autoextraíble x64 Multilanguage desde Software\\Autodesk\\",
               "actions": [
+                {
+                  "label": "Crack",
+                  "style": "",
+                  "type": "explorer",
+                  "path": "Software\\Autodesk\\Autodesk.AutoCAD.2021.Multilingual.Incl.Kg",
+                  "tooltip": "Abrir carpeta de Crack de Autodesk en el Explorador de Windows"
+                },
                 {
                   "label": "Instalar",
                   "style": "PrimaryButton",
                   "type": "exe",
-                  "path": "Recursos\\Tecnica\\RevitLT_2020_G1_Win_64bit_r1_dlm_001_004.sfx.exe"
+                  "path": "Software\\Autodesk\\Autodesk Revit LT 2020.1 (x64) Multilanguage\\RevitLT_2020_G1_Win_64bit_r1_dlm_001_004.sfx.exe"
                 }
               ]
             }
@@ -492,21 +500,14 @@
             {
               "id": "kms_activation",
               "title": "Activación KMS",
-              "subtitle": "Instructivo KMS.txt y script de activación en Recursos\\KMS\\",
+              "subtitle": "Script de activación en Software\\Ofimatica\\kms.bat",
               "actions": [
-                {
-                  "label": "KMS.txt",
-                  "style": "",
-                  "type": "open",
-                  "path": "Recursos\\KMS\\KMS.txt",
-                  "tooltip": "Abrir archivo Recursos\\KMS\\KMS.txt"
-                },
                 {
                   "label": "Ejecutar",
                   "style": "PrimaryButton",
                   "type": "bat",
-                  "path": "Recursos\\KMS\\kms.bat",
-                  "tooltip": "Ejecutar Recursos\\KMS\\kms.bat usando pushd/popd"
+                  "path": "Software\\Ofimatica\\kms.bat",
+                  "tooltip": "Ejecutar Software\\Ofimatica\\kms.bat usando pushd/popd"
                 }
               ]
             }
