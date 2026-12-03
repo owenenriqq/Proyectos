@@ -217,8 +217,8 @@ def _create_desktop_shortcut(
     try:
         shell = win32com.client.Dispatch("WScript.Shell")
         shortcut = shell.CreateShortcut(str(shortcut_path))
-        shortcut.TargetPath = shortcut_cfg["target"]
-        shortcut.Description = shortcut_cfg.get("description", "")
+        shortcut.TargetPath = str(shortcut_cfg["target"]).strip()
+        shortcut.Description = str(shortcut_cfg.get("description", "")).strip()
         icon = str(shortcut_cfg.get("icon", "")).strip()
         if not icon or icon.startswith("\\\\"):
             icon = os.path.expandvars(r"%SystemRoot%\System32\imageres.dll,137")
@@ -1352,19 +1352,41 @@ def renew_ip_and_dns(config: AppConfig, log: LogCallback = _noop_log) -> str:
 # Accesos directos de red, Hard Disk Sentinel y catálogo extensible
 # ---------------------------------------------------------------------------
 
-def create_network_shortcuts(config: AppConfig, log: LogCallback = _noop_log) -> str:
+def create_network_shortcuts(
+    config: AppConfig,
+    log: LogCallback = _noop_log,
+    server_keys: list[str] | None = None,
+) -> str:
     """Crea en el Escritorio los accesos directos de red de los servidores sin pedir contraseñas."""
+    servers = config.get_servers()
+    target_keys = list(server_keys) if server_keys else list(servers.keys())
     created = 0
-    for server_key, server_info in config.get_servers().items():
+    errors: list[str] = []
+
+    for server_key in target_keys:
+        server_info = servers.get(server_key)
+        if not isinstance(server_info, dict):
+            continue
+        label = str(server_info.get("label") or server_key)
         shortcut_cfg = server_info.get("desktop_shortcut")
         if not isinstance(shortcut_cfg, dict) or not shortcut_cfg.get("name"):
-            log(f"[ADVERTENCIA] Servidor '{server_key}' sin desktop_shortcut configurado.")
+            log(f"[ADVERTENCIA] Servidor '{label}' sin desktop_shortcut configurado.")
             continue
-        _create_desktop_shortcut(config, shortcut_cfg, log)
-        created += 1
+        try:
+            shortcut_path = _create_desktop_shortcut(config, shortcut_cfg, log)
+            log(f"[OK] Acceso directo creado para {label}: {shortcut_path}")
+            created += 1
+        except Exception as exc:
+            err_msg = f"No se pudo crear acceso directo para {label}: {exc}"
+            log(f"[ERROR] {err_msg}")
+            errors.append(err_msg)
 
+    if created == 0 and errors:
+        raise RuntimeError("\n".join(errors))
     if created == 0:
         raise ValueError("No hay accesos directos de servidor configurados en config.json.")
+    if errors:
+        return f"Se crearon {created} acceso(s) directo(s), con {len(errors)} error(es)."
     return f"Se crearon {created} acceso(s) directo(s) de red en el Escritorio."
 
 
@@ -1631,8 +1653,18 @@ foreach ($item in @($items)) {
 
     $existingPrinter = Get-Printer -Name $printerName -ErrorAction SilentlyContinue
     if ($null -ne $existingPrinter) {
-        Write-Output "[PS] Reemplazando cola de impresión existente '$printerName'..."
-        Remove-Printer -Name $printerName -ErrorAction Stop
+        if ($existingPrinter.PortName -ne $portName) {
+            $printerName = "$printerName ($printerIp)"
+            Write-Output "[PS] Cola existente en otro puerto; usando nombre '$printerName'..."
+            $existingSuffixed = Get-Printer -Name $printerName -ErrorAction SilentlyContinue
+            if ($null -ne $existingSuffixed) {
+                Write-Output "[PS] Reemplazando cola de impresión existente '$printerName'..."
+                Remove-Printer -Name $printerName -ErrorAction Stop
+            }
+        } else {
+            Write-Output "[PS] Reemplazando cola de impresión existente '$printerName'..."
+            Remove-Printer -Name $printerName -ErrorAction Stop
+        }
     }
 
     Write-Output "[PS] Agregando impresora '$printerName' en puerto '$portName'..."

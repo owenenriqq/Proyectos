@@ -6,8 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt6.QtCore import QPointF, QSize, Qt, QThread
-from PyQt6.QtGui import QAction, QBrush, QColor, QIcon, QIntValidator, QPainter, QPixmap
+from PyQt6.QtCore import QPointF, QSize, Qt, QThread, QUrl
+from PyQt6.QtGui import QAction, QBrush, QColor, QDesktopServices, QIcon, QIntValidator, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -741,6 +741,12 @@ class NetworkManagerView(QWidget):
         tcp_btn.clicked.connect(self._run_tcp_diag)
         probe_layout.addWidget(tcp_btn)
 
+        self.public_ip_btn = QPushButton("IP Pública", probe_card)
+        self.public_ip_btn.setObjectName("QueryButton")
+        self.public_ip_btn.setToolTip("Abrir https://ip.itecsa.com/ en el navegador para ver la IP pública real")
+        self.public_ip_btn.clicked.connect(self._open_public_ip_url)
+        probe_layout.addWidget(self.public_ip_btn)
+
         layout.addWidget(probe_card)
 
         diag_sub1_entries: list[tuple[str, QWidget]] = [
@@ -1226,6 +1232,11 @@ class NetworkManagerView(QWidget):
             return
         fn = self._vpn_diagnostic_fn
         self._run_diagnostic(f"Verificar {label}", lambda log, cfg=endpoint_cfg: fn(cfg, log))
+
+    def _open_public_ip_url(self) -> None:
+        url = "https://ip.itecsa.com/"
+        self._emit_log(f"[INFO] Abriendo {url} en el navegador...")
+        QDesktopServices.openUrl(QUrl(url))
 
     def _run_tracert_diag(self) -> None:
         target = self._validate_target()

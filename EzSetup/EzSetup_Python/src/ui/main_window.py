@@ -9,7 +9,7 @@ import subprocess
 import sys
 from typing import Any, Callable
 
-from PyQt6.QtCore import QPoint, QPointF, QSize, Qt, QThread, QTimer
+from PyQt6.QtCore import QByteArray, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer
 from PyQt6.QtGui import (
     QAction,
     QBrush,
@@ -23,6 +23,7 @@ from PyQt6.QtGui import (
     QPixmap,
     QShortcut,
 )
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -85,6 +86,37 @@ def _create_more_dots_icon(color: str = "#E4E4E7") -> QIcon:
 
     painter.end()
     return QIcon(pixmap)
+
+
+_BRAND_BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="ezBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22283B"/>
+      <stop offset="100%" stop-color="#131622"/>
+    </linearGradient>
+    <linearGradient id="ezBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E05263"/>
+      <stop offset="100%" stop-color="#C83E4F"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="url(#ezBg)" stroke="url(#ezBorder)" stroke-width="2"/>
+  <text x="16" y="21.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#EDF2F7">Ez</text>
+</svg>"""
+
+
+def _create_brand_badge_pixmap(size: int = 32, dpr: float = 1.0) -> QPixmap:
+    """Renderiza el emblema vectorial 'Ez' con soporte HiDPI."""
+    scale = max(1.0, float(dpr))
+    px_size = max(size, int(round(size * scale)))
+    pixmap = QPixmap(px_size, px_size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+
+    renderer = QSvgRenderer(QByteArray(_BRAND_BADGE_SVG.encode("utf-8")))
+    painter = QPainter(pixmap)
+    renderer.render(painter, QRectF(0, 0, px_size, px_size))
+    painter.end()
+    pixmap.setDevicePixelRatio(scale)
+    return pixmap
 
 
 class _TreeSubmenuContainer(QWidget):
@@ -366,10 +398,20 @@ class MainWindow(QMainWindow):
 
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(16, 6, 16, 6)
-        layout.setSpacing(8)
+        layout.setSpacing(10)
+
+        self.header_brand_icon = QLabel(bar)
+        self.header_brand_icon.setObjectName("AppBrandIcon")
+        self.header_brand_icon.setFixedSize(32, 32)
+        self.header_brand_icon.setStyleSheet("background-color: transparent;")
+        self.header_brand_icon.setPixmap(
+            _create_brand_badge_pixmap(32, self.devicePixelRatioF())
+        )
+        layout.addWidget(self.header_brand_icon)
 
         self.header_title_lbl = QLabel(bar)
         self.header_title_lbl.setObjectName("AppTitle")
+        self.header_title_lbl.setTextFormat(Qt.TextFormat.RichText)
         layout.addWidget(self.header_title_lbl)
 
         layout.addStretch()
@@ -404,9 +446,13 @@ class MainWindow(QMainWindow):
     def _sync_header_metadata(self) -> None:
         app_cfg = self.config.app
         servers = self.config.get_servers()
-        brand_name = f"{app_cfg['name']} Eidico" if servers else str(app_cfg["name"])
+        app_name = str(app_cfg["name"])
+        brand_name = f"{app_name} Eidico" if servers else app_name
         self.setWindowTitle(f"{brand_name} v{app_cfg['version']}")
-        self.header_title_lbl.setText(brand_name)
+        if servers:
+            self.header_title_lbl.setText('<span style="color:#E05263;">Eidico</span>')
+        else:
+            self.header_title_lbl.setText(f'<span style="color:#EDF2F7;">{app_name}</span>')
         self.header_title_lbl.setProperty("profile", "eidico" if servers else "neutral")
         title_style = self.header_title_lbl.style()
         if title_style is not None:

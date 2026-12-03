@@ -283,8 +283,10 @@ class CredentialDialog(QDialog):
         self.create_shortcuts_btn.setEnabled(False)
         self.create_shortcuts_btn.setText("Creando...")
 
+        selected_keys = self._active_server_keys() or None
+
         def _task(log: Callable[[str], None]) -> str:
-            return create_network_shortcuts(self.config, log=log)
+            return create_network_shortcuts(self.config, log=log, server_keys=selected_keys)
 
         worker = TaskWorker(_task)
         self._shortcut_worker = worker
@@ -696,11 +698,7 @@ class PrinterInstallDialog(QDialog):
             inf_path = str(driver_info.get("inf_path", "")).strip()
             driver_label = str(driver_info.get("label", driver_name or driver_key)).strip()
 
-            base_text = f"{name} ({ip_str})" if ip_str else name
-            if driver_label and driver_label.lower() not in name.lower():
-                chk_text = f"{base_text} — {driver_label}"
-            else:
-                chk_text = base_text
+            chk_text = f"{name} ({ip_str})" if ip_str else name
             chk = QCheckBox(chk_text)
             scroll_layout.addWidget(chk)
             self._catalog_checks.append(
@@ -866,8 +864,8 @@ class M365SanitizerDialog(QDialog):
         root.addWidget(header)
 
         subtitle = QLabel(
-            "Seleccioná la operación a ejecutar. Se prioriza el modo simulación (-WhatIf) "
-            "para validar el impacto antes de aplicar cambios reales."
+            "Seleccioná la operación a ejecutar. Las operaciones destructivas "
+            "solicitarán confirmación antes de aplicar cambios."
         )
         subtitle.setObjectName("MutedText")
         subtitle.setWordWrap(True)
@@ -948,12 +946,6 @@ class M365SanitizerDialog(QDialog):
 
         root.addWidget(card)
 
-        self.whatif_chk = QCheckBox(
-            "Ejecutar en modo simulación (-WhatIf, no realiza cambios reales)"
-        )
-        self.whatif_chk.setChecked(True)
-        root.addWidget(self.whatif_chk)
-
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
 
@@ -979,13 +971,11 @@ class M365SanitizerDialog(QDialog):
         self._update_controls_state()
 
     def _update_controls_state(self) -> None:
-        is_diag = self.rb_diagnostics.isChecked()
         is_lic = self.rb_licenses.isChecked()
         is_sel = self.rb_uninstall_selective.isChecked()
         self.lic_mode_label.setEnabled(is_lic)
         self.lic_mode_combo.setEnabled(is_lic)
         self._selective_box.setVisible(is_sel)
-        self.whatif_chk.setEnabled(not is_diag)
         if is_sel and not self._products_loaded:
             self._scan_installed_products()
         self.adjustSize()
@@ -1037,13 +1027,12 @@ class M365SanitizerDialog(QDialog):
         return selected
 
     def _on_accept(self) -> None:
-        what_if = self.whatif_chk.isChecked()
+        what_if = False
         selected_product_ids: list[str] = []
 
         if self.rb_diagnostics.isChecked():
             action = "diagnostics"
             label = "Diagnóstico M365 (solo lectura)"
-            what_if = True
         elif self.rb_stop_apps.isChecked():
             action = "stop_apps"
             label = "Cerrar procesos activos de Office / Project / Visio"
@@ -1427,6 +1416,7 @@ class InventoryDialog(QDialog):
         form_card = QFrame()
         form_card.setObjectName("ActionRow")
         form_layout = QFormLayout(form_card)
+        form_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         form_layout.setContentsMargins(14, 12, 14, 12)
         form_layout.setSpacing(8)
 
@@ -1451,6 +1441,8 @@ class InventoryDialog(QDialog):
         self.antiguedad_chk.toggled.connect(self.antiguedad_edit.setEnabled)
 
         antiguedad_row = QWidget()
+        antiguedad_row.setObjectName("TransparentRow")
+        antiguedad_row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         antiguedad_row_layout = QHBoxLayout(antiguedad_row)
         antiguedad_row_layout.setContentsMargins(0, 0, 0, 0)
         antiguedad_row_layout.setSpacing(10)
@@ -1487,6 +1479,8 @@ class InventoryDialog(QDialog):
         self.compra_chk.toggled.connect(self.compra_edit.setEnabled)
 
         compra_row = QWidget()
+        compra_row.setObjectName("TransparentRow")
+        compra_row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         compra_row_layout = QHBoxLayout(compra_row)
         compra_row_layout.setContentsMargins(0, 0, 0, 0)
         compra_row_layout.setSpacing(10)

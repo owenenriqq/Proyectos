@@ -41,12 +41,12 @@ QLabel#AppTitle {
     font-family: "Segoe UI", "Inter", sans-serif;
     font-size: 15pt;
     font-weight: 700;
-    color: #E05263;
+    color: #EDF2F7;
     background-color: transparent;
 }
 
 QLabel#AppTitle[profile="eidico"] {
-    color: #E05263;
+    color: #EDF2F7;
 }
 
 /* Badges semánticos de estado */
@@ -536,6 +536,11 @@ QLineEdit, QComboBox, QDateEdit, QSpinBox, QPlainTextEdit {
     padding: 5px 9px;
 }
 
+QWidget#TransparentRow {
+    background-color: transparent;
+    border: none;
+}
+
 QDateEdit {
     min-height: 32px;
     padding: 4px 26px 4px 9px;
@@ -544,7 +549,7 @@ QDateEdit {
 QDateEdit::drop-down {
     subcontrol-origin: border;
     subcontrol-position: top right;
-    width: 22px;
+    width: 24px;
     border-left: 1px solid #343D59;
     border-top-right-radius: 5px;
     border-bottom-right-radius: 5px;
@@ -553,6 +558,23 @@ QDateEdit::drop-down {
 
 QDateEdit::drop-down:hover {
     background-color: #2B334B;
+}
+
+QDateEdit::drop-down:disabled {
+    background-color: #141824;
+    border-left: 1px solid #2A3147;
+}
+
+QDateEdit::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #EDF2F7;
+}
+
+QDateEdit::down-arrow:disabled {
+    border-top-color: #64748B;
 }
 
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QPlainTextEdit:focus {
