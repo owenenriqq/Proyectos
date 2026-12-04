@@ -6,6 +6,7 @@
 $ErrorActionPreference = "Continue"
 
 $posiblesRutas = @(
+    $PSScriptRoot,
     "D:\Proyectos",
     "D:\Carpetas de usuario\Proyectos"
 )
@@ -99,6 +100,11 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+$cambiosPull = git diff --name-only ORIG_HEAD..HEAD 2>$null
+if ($LASTEXITCODE -eq 0 -and ($cambiosPull | Select-String -Pattern "(ESTADO|GEMINI)\.md")) {
+    $huboCambiosDocs = $true
+}
+
 # 5. Subir commits pendientes
 $commitsPendientes = [int](git rev-list --count origin/main..HEAD)
 
@@ -121,6 +127,21 @@ $exportScript = Join-Path $repoPath "Exportar-Cuaderno.ps1"
 if ($huboCambiosDocs -and (Test-Path $exportScript)) {
     Write-Host "`nSe detectaron cambios en archivos .md. Ejecutando Exportar-Cuaderno.ps1..." -ForegroundColor Cyan
     & $exportScript
+}
+
+# 7. Sincronizar reglas globales y skills al perfil local de Antigravity
+$archivosLocales = @(
+    @{ Origen = (Join-Path $repoPath "GEMINI.md"); Destino = (Join-Path $env:USERPROFILE ".gemini\GEMINI.md") },
+    @{ Origen = (Join-Path $repoPath ".agent\skills\ai-bridge\SKILL.md"); Destino = (Join-Path $env:USERPROFILE ".gemini\config\skills\ai-bridge\SKILL.md") }
+)
+foreach ($item in $archivosLocales) {
+    if (Test-Path $item.Origen) {
+        $dirDestino = Split-Path $item.Destino -Parent
+        if (-not (Test-Path $dirDestino)) {
+            New-Item -ItemType Directory -Path $dirDestino -Force | Out-Null
+        }
+        Copy-Item -Path $item.Origen -Destination $item.Destino -Force
+    }
 }
 
 # Esperar 30 segundos o permitir cierre inmediato con cualquier tecla

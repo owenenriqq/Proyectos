@@ -19,6 +19,3 @@ Role: Outbound Context Compressor from Antigravity (Agy) to Gemini or Google AI 
 ## Target Rules
 - If `Gemini`: Telegraphic English (drop articles/filler; flat keys: CONTEXT, ISSUE, QUESTION). Keep <1,500 chars. Append: `Return minimal fix or updated Agy prompt in Telegraphic English.`
 - If `Modo IA`: Concise natural technical English framed as a direct search question (NO flat keys, NO telegraphic truncation, NO `site:` or quotes). Hard limit <600 chars (or <1,000 chars if verifying a short snippet placed after the question). Append: `Check latest official docs. Keep the answer concise, direct, and technical with exact versions or fixes.`
-
-
-pegar en C:\Users\oenrique\.gemini\skills\ai-bridge

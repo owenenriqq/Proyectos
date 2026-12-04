@@ -1264,9 +1264,18 @@ def repair_explorer_taskbar(config: AppConfig, log: LogCallback = _noop_log) -> 
     return "Reparación ejecutada; verificá si explorer.exe inició correctamente."
 
 
-def generate_battery_report(config: AppConfig, log: LogCallback = _noop_log) -> str:
+def generate_battery_report(
+    config: AppConfig,
+    log: LogCallback = _noop_log,
+    output_dir: str | None = None,
+) -> str:
     """Genera el reporte de batería de Windows con powercfg y lo abre en el navegador."""
-    report_path = config.get_local_path("battery_report_path")
+    if output_dir and str(output_dir).strip():
+        report_path = Path(output_dir.strip()) / "battery-report.html"
+    elif config.get_servers():
+        report_path = Path(os.path.expanduser("~")) / "Downloads" / "battery-report.html"
+    else:
+        report_path = config.get_local_path("battery_report_path")
     report_path.parent.mkdir(parents=True, exist_ok=True)
 
     log(f"[INFO] Generando reporte de batería en {report_path}...")

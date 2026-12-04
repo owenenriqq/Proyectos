@@ -65,8 +65,10 @@ def _format_capacity(size_bytes: Any) -> str:
     return f"{size / gb:.1f} GB"
 
 
-def get_battery_report_path() -> Path:
-    """Devuelve la ruta estándar del reporte HTML de batería en %TEMP%."""
+def get_battery_report_path(output_dir: str | None = None) -> Path:
+    """Devuelve la ruta estándar del reporte HTML de batería en output_dir o %TEMP%."""
+    if output_dir and str(output_dir).strip():
+        return Path(output_dir.strip()) / "battery-report.html"
     return Path(tempfile.gettempdir()) / "battery.html"
 
 

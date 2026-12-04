@@ -452,7 +452,7 @@ class MainWindow(QMainWindow):
         if servers:
             self.header_title_lbl.setText('<span style="color:#E05263;">Eidico</span>')
         else:
-            self.header_title_lbl.setText(f'<span style="color:#EDF2F7;">{app_name}</span>')
+            self.header_title_lbl.setText('<span style="color:#EDF2F7;">Setup</span>')
         self.header_title_lbl.setProperty("profile", "eidico" if servers else "neutral")
         title_style = self.header_title_lbl.style()
         if title_style is not None:

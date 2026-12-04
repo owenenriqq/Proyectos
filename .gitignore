@@ -1,4 +1,4 @@
-﻿# Entornos virtuales
+# Entornos virtuales
 .venv/
 venv/
 env/
@@ -32,3 +32,4 @@ credentials.enc
 .idea/
 Thumbs.db
 desktop.ini
+.gemini/

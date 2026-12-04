@@ -393,19 +393,27 @@ QPushButton#EyeButton {
 }
 
 QPushButton#PrimaryButton, QPushButton[role="primary"] {
-    background-color: #3B82F6;
+    background-color: #2563EB;
     border: 1px solid #3B82F6;
-    color: #EDF2F7;
+    color: #F8FAFC;
 }
 
 QPushButton#PrimaryButton:hover, QPushButton[role="primary"]:hover {
-    background-color: #2563EB;
-    border-color: #2563EB;
+    background-color: #1D4ED8;
+    border: 1px solid #60A5FA;
+    color: #FFFFFF;
 }
 
 QPushButton#PrimaryButton:pressed, QPushButton[role="primary"]:pressed {
-    background-color: #1D4ED8;
-    border-color: #1D4ED8;
+    background-color: #1E40AF;
+    border: 1px solid #3B82F6;
+    color: #FFFFFF;
+}
+
+QPushButton#PrimaryButton:disabled, QPushButton[role="primary"]:disabled {
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    color: #64748B;
 }
 
 QPushButton#QueryButton, QPushButton[role="query"] {
@@ -767,22 +775,46 @@ QProgressBar::chunk {
 }
 
 QScrollBar:vertical {
-    background: #191D2B;
-    width: 8px;
-    margin: 0px;
+    background: transparent;
+    width: 11px;
+    margin: 2px 1px 2px 1px;
+    border: none;
 }
 
-QScrollBar::handle:vertical {
+QScrollBar:horizontal {
+    background: transparent;
+    height: 11px;
+    margin: 1px 2px 1px 2px;
+    border: none;
+}
+
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
     background: #343D59;
-    border-radius: 4px;
-    min-height: 24px;
+    border-radius: 5px;
+    min-height: 30px;
+    min-width: 30px;
 }
 
-QScrollBar::handle:vertical:hover {
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {
     background: #4A5578;
 }
 
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+QScrollBar::handle:vertical:pressed, QScrollBar::handle:horizontal:pressed {
+    background: #E05263;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::up-arrow, QScrollBar::down-arrow,
+QScrollBar::left-arrow, QScrollBar::right-arrow {
     height: 0px;
+    width: 0px;
+    background: none;
+    border: none;
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background: transparent;
 }
 """.replace("__CHECK_ICON_RULE__", _CHECK_ICON_RULE)
